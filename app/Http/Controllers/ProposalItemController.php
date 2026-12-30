@@ -8,6 +8,7 @@ use App\Models\ProposalItem;
 use App\Services\ProposalActivityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProposalItemController extends Controller
@@ -25,23 +26,12 @@ class ProposalItemController extends Controller
     {
         $this->authorizeEditableProposal($proposal);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-        ]);
+        $validated = $this->validateItem($request);
 
-        $nextOrder = ($proposal->items()->max('sort_order') ?? 0) + 1;
-        $total = $validated['quantity'] * $validated['unit_price'];
-
-        $proposal->items()->create([
+        $this->changeProposal($proposal, fn (Proposal $current) => $current->items()->create([
             ...$validated,
-            'total' => $total,
-            'sort_order' => $nextOrder,
-        ]);
-
-        $this->recalculateProposalTotals($proposal);
+            'sort_order' => ($current->items()->max('sort_order') ?? 0) + 1,
+        ]));
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -68,19 +58,9 @@ class ProposalItemController extends Controller
         $this->authorizeEditableProposal($proposal);
         $this->authorizeItem($proposal, $item);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-        ]);
+        $validated = $this->validateItem($request);
 
-        $item->update([
-            ...$validated,
-            'total' => $validated['quantity'] * $validated['unit_price'],
-        ]);
-
-        $this->recalculateProposalTotals($proposal);
+        $this->changeProposal($proposal, fn () => $item->update($validated));
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -101,9 +81,7 @@ class ProposalItemController extends Controller
 
         $itemName = $item->name;
 
-        $item->delete();
-
-        $this->recalculateProposalTotals($proposal);
+        $this->changeProposal($proposal, fn () => $item->delete());
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -125,17 +103,26 @@ class ProposalItemController extends Controller
         );
     }
 
-    protected function recalculateProposalTotals(Proposal $proposal): void
+    /**
+     * @return array<string, mixed>
+     */
+    protected function validateItem(Request $request): array
     {
-        $proposal->refresh();
-
-        $subtotal = (float) $proposal->items()->sum('total');
-        $discount = (float) $proposal->discount;
-        $total = max($subtotal - $discount, 0);
-
-        $proposal->update([
-            'subtotal' => $subtotal,
-            'total' => $total,
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'unit_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Proposal::MAX_AMOUNT],
         ]);
+
+        $total = round($validated['quantity'] * $validated['unit_price'], 2);
+
+        if ($total > Proposal::MAX_AMOUNT) {
+            throw ValidationException::withMessages([
+                'unit_price' => 'The item total cannot be higher than '.number_format(Proposal::MAX_AMOUNT, 2).'.',
+            ]);
+        }
+
+        return [...$validated, 'total' => $total];
     }
 }

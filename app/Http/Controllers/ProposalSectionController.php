@@ -28,15 +28,13 @@ class ProposalSectionController extends Controller
         $validated = $request->validate([
             'type' => ['nullable', 'string', 'max:255'],
             'title' => ['required', 'string', 'max:255'],
-            'content' => ['nullable', 'string'],
+            'content' => ['nullable', 'string', 'max:50000'],
         ]);
 
-        $nextOrder = ($proposal->sections()->max('sort_order') ?? 0) + 1;
-
-        $proposal->sections()->create([
+        $this->changeProposal($proposal, fn (Proposal $current) => $current->sections()->create([
             ...$validated,
-            'sort_order' => $nextOrder,
-        ]);
+            'sort_order' => ($current->sections()->max('sort_order') ?? 0) + 1,
+        ]));
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -66,10 +64,10 @@ class ProposalSectionController extends Controller
         $validated = $request->validate([
             'type' => ['nullable', 'string', 'max:255'],
             'title' => ['required', 'string', 'max:255'],
-            'content' => ['nullable', 'string'],
+            'content' => ['nullable', 'string', 'max:50000'],
         ]);
 
-        $section->update($validated);
+        $this->changeProposal($proposal, fn () => $section->update($validated));
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -90,7 +88,7 @@ class ProposalSectionController extends Controller
 
         $sectionTitle = $section->title;
 
-        $section->delete();
+        $this->changeProposal($proposal, fn () => $section->delete());
 
         app(ProposalActivityService::class)->log(
             $proposal,

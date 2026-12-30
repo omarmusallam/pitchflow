@@ -1,5 +1,11 @@
 @csrf
 
+@error('proposal')
+    <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+        {{ $message }}
+    </div>
+@enderror
+
 <div class="grid gap-6">
     <div>
         <label for="name" class="mb-2 block text-sm font-semibold text-slate-700">Item Name</label>
@@ -24,7 +30,7 @@
     <div class="grid gap-6 md:grid-cols-2">
         <div>
             <label for="quantity" class="mb-2 block text-sm font-semibold text-slate-700">Quantity</label>
-            <input type="number" name="quantity" id="quantity" min="1"
+            <input type="number" name="quantity" id="quantity" min="1" max="1000000"
                 value="{{ old('quantity', $item->quantity ?? 1) }}"
                 class="w-full rounded-2xl border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                 required>

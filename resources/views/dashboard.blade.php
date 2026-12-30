@@ -89,12 +89,19 @@
             </div>
         </section>
 
-        <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
             <div class="rounded-[28px] border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-amber-700">Total Alerts</p>
                 <p class="mt-4 text-3xl font-bold tracking-tight text-amber-950">{{ $totalFollowUpAlerts }}</p>
                 <p class="mt-2 text-sm text-amber-800">Proposals needing review or follow-up</p>
             </div>
+
+            <a href="{{ route('proposals.index', ['alert' => 'follow_up_due']) }}"
+                class="block rounded-[28px] border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <p class="text-sm font-medium text-emerald-700">Follow-up Due</p>
+                <p class="mt-4 text-3xl font-bold tracking-tight text-emerald-950">{{ $followUpDueCount }}</p>
+                <p class="mt-2 text-sm text-emerald-800">Reminders you set that have arrived</p>
+            </a>
 
             <a href="{{ route('proposals.index', ['alert' => 'expiring']) }}"
                 class="block rounded-[28px] border border-orange-200 bg-gradient-to-br from-orange-50 to-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">

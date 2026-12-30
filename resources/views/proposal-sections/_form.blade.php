@@ -1,5 +1,11 @@
 @csrf
 
+@error('proposal')
+    <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+        {{ $message }}
+    </div>
+@enderror
+
 <div class="grid gap-6">
     <div class="grid gap-6 md:grid-cols-2">
         <div>

@@ -51,7 +51,7 @@ class DashboardController extends Controller
         $recentProposals = $proposals->take(6);
 
         $recentActivities = $proposals
-            ->flatMap(fn($proposal) => $proposal->activities)
+            ->flatMap(fn ($proposal) => $proposal->activities)
             ->sortByDesc('created_at')
             ->take(8)
             ->values();
@@ -68,7 +68,7 @@ class DashboardController extends Controller
 
         // Monthly analytics
         $months = collect(range(5, 1, -1))
-            ->map(fn($offset) => Carbon::now()->startOfMonth()->subMonths($offset))
+            ->map(fn ($offset) => Carbon::now()->startOfMonth()->subMonths($offset))
             ->push(Carbon::now()->startOfMonth())
             ->values();
 
@@ -102,14 +102,14 @@ class DashboardController extends Controller
         $previousMonth = Carbon::now()->startOfMonth()->subMonth();
 
         $currentMonthProposals = $proposals->filter(
-            fn($proposal) => $proposal->created_at->between(
+            fn ($proposal) => $proposal->created_at->between(
                 $currentMonth->copy()->startOfMonth(),
                 $currentMonth->copy()->endOfMonth()
             )
         );
 
         $previousMonthProposals = $proposals->filter(
-            fn($proposal) => $proposal->created_at->between(
+            fn ($proposal) => $proposal->created_at->between(
                 $previousMonth->copy()->startOfMonth(),
                 $previousMonth->copy()->endOfMonth()
             )
@@ -124,40 +124,15 @@ class DashboardController extends Controller
         // =========================
         // Follow-up alerts
         // =========================
-        $today = Carbon::today();
-        $expiringSoonThreshold = Carbon::today()->addDays(5);
-        $staleSentThreshold = Carbon::today()->subDays(7);
-        $viewedPendingThreshold = Carbon::today()->subDays(3);
+        $expiringSoonProposals = $workspace->proposals()->with('client')->expiringSoon()->orderBy('valid_until')->get();
+        $viewedPendingProposals = $workspace->proposals()->with('client')->viewedPending()->oldest('updated_at')->get();
+        $staleSentProposals = $workspace->proposals()->with('client')->staleSent()->oldest('updated_at')->get();
 
-        $expiringSoonProposals = $proposals
-            ->filter(function ($proposal) use ($today, $expiringSoonThreshold) {
-                return $proposal->valid_until
-                    && in_array($proposal->status, ['draft', 'sent', 'viewed'], true)
-                    && $proposal->valid_until->between($today, $expiringSoonThreshold);
-            })
-            ->sortBy('valid_until')
-            ->values();
-
-        $viewedPendingProposals = $proposals
-            ->filter(function ($proposal) use ($viewedPendingThreshold) {
-                return $proposal->status === 'viewed'
-                    && $proposal->updated_at->lt($viewedPendingThreshold);
-            })
-            ->sortBy('updated_at')
-            ->values();
-
-        $staleSentProposals = $proposals
-            ->filter(function ($proposal) use ($staleSentThreshold) {
-                return $proposal->status === 'sent'
-                    && $proposal->updated_at->lt($staleSentThreshold);
-            })
-            ->sortBy('updated_at')
-            ->values();
-
+        $followUpDueCount = $workspace->proposals()->followUpDue()->count();
         $expiringSoonCount = $expiringSoonProposals->count();
         $viewedPendingCount = $viewedPendingProposals->count();
         $staleSentCount = $staleSentProposals->count();
-        $totalFollowUpAlerts = $expiringSoonCount + $viewedPendingCount + $staleSentCount;
+        $totalFollowUpAlerts = $followUpDueCount + $expiringSoonCount + $viewedPendingCount + $staleSentCount;
 
         return view('dashboard', compact(
             'totalClients',
@@ -186,6 +161,7 @@ class DashboardController extends Controller
             'expiringSoonProposals',
             'viewedPendingProposals',
             'staleSentProposals',
+            'followUpDueCount',
             'expiringSoonCount',
             'viewedPendingCount',
             'staleSentCount',

@@ -7,7 +7,7 @@
                     Send Proposal
                 </h2>
                 <p class="mt-2 text-sm text-slate-500">
-                    Prepare a professional email draft for sharing this proposal with the client.
+                    Email this proposal to your client, or share the link in your own way.
                 </p>
             </div>
 
@@ -34,22 +34,30 @@
 
     @include('proposals._draft-link-notice')
 
-    @if (session('success'))
-        <div
-            class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            {{ session('success') }}
+    <x-flash />
+
+    @if ($problems)
+        <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            This proposal is not ready to be sent. {{ implode(' ', $problems) }}
         </div>
     @endif
+
+    @unless ($mailIsConfigured)
+        <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            Email delivery is not set up on this installation, so messages are written to the log file only. Use Gmail until
+            it is configured.
+        </div>
+    @endunless
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2 space-y-6">
             <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
                 <div class="mb-6">
-                    <p class="text-sm font-medium text-slate-500">Email Draft</p>
-                    <h3 class="mt-1 text-xl font-bold text-slate-900">Prepare client message</h3>
+                    <p class="text-sm font-medium text-slate-500">Email</p>
+                    <h3 class="mt-1 text-xl font-bold text-slate-900">Message to your client</h3>
                 </div>
 
-                <form id="prepare-draft-form" action="{{ route('proposals.prepare-email-draft', $proposal) }}"
+                <form id="prepare-draft-form" action="{{ route('proposals.send-email', $proposal) }}"
                     method="POST" class="space-y-6">
                     @csrf
 
@@ -90,9 +98,15 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <button type="submit" id="prepare-draft-button"
+                        <button type="submit" id="prepare-draft-button" @disabled($problems || $proposal->isFinalized())
                             class="inline-flex items-center rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition disabled:cursor-not-allowed disabled:opacity-70">
-                            <span id="prepare-draft-button-label">Prepare Draft</span>
+                            <span id="prepare-draft-button-label">Send Email</span>
+                        </button>
+
+                        <button type="submit" formaction="{{ route('proposals.prepare-email-draft', $proposal) }}"
+                            @disabled($problems || $proposal->isFinalized())
+                            class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition disabled:cursor-not-allowed disabled:opacity-70">
+                            Prepare for Gmail
                         </button>
 
                         <button type="button" data-default-text="Copy Message" data-copied-text="✓ Copied"
@@ -182,11 +196,18 @@
             </div>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-sm font-semibold text-slate-500">Workflow Note</p>
+                <p class="text-sm font-semibold text-slate-500">Sharing it another way?</p>
                 <p class="mt-4 text-sm leading-7 text-slate-600">
-                    Preparing an email draft marks the proposal as sent when applicable, updates
-                    <span class="font-semibold">sent_at</span>, and records this step in the proposal activity timeline.
+                    Mark the proposal as sent, then copy the public link into any chat. Your client can only open it after that.
                 </p>
+
+                <form action="{{ route('proposals.send', $proposal) }}" method="POST" class="mt-5">
+                    @csrf
+                    <button type="submit" @disabled($problems || $proposal->isFinalized())
+                        class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition disabled:cursor-not-allowed disabled:opacity-70">
+                        Mark as Sent
+                    </button>
+                </form>
             </div>
         </div>
     </div>
@@ -198,9 +219,12 @@
             const label = document.getElementById('prepare-draft-button-label');
 
             if (form && button && label) {
-                form.addEventListener('submit', function() {
-                    button.disabled = true;
-                    label.textContent = 'Preparing...';
+                form.addEventListener('submit', function(event) {
+                    form.querySelectorAll('button[type=submit]').forEach(item => item.disabled = true);
+
+                    if (event.submitter === button) {
+                        label.textContent = 'Sending...';
+                    }
                 });
             }
         });

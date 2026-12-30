@@ -1,5 +1,11 @@
 @csrf
 
+@error('proposal')
+    <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+        {{ $message }}
+    </div>
+@enderror
+
 <div class="grid gap-6">
     <div>
         <label for="title" class="mb-2 block text-sm font-semibold text-slate-700">Proposal Title</label>
@@ -11,7 +17,7 @@
         @enderror
     </div>
 
-    <div class="grid gap-6 md:grid-cols-2">
+    <div>
         <div>
             <label for="client_id" class="mb-2 block text-sm font-semibold text-slate-700">Client</label>
             <select name="client_id" id="client_id"
@@ -20,7 +26,7 @@
                 <option value="">Select client</option>
                 @foreach ($clients as $client)
                     <option value="{{ $client->id }}" @selected(old('client_id', $proposal->client_id ?? '') == $client->id)>
-                        {{ $client->name }}{{ $client->company ? ' — ' . $client->company : '' }}
+                        {{ $client->name }}{{ $client->company ? ' — ' . $client->company : '' }}{{ $client->trashed() ? ' (archived)' : '' }}
                     </option>
                 @endforeach
             </select>
@@ -29,21 +35,6 @@
             @enderror
         </div>
 
-        <div>
-            <label for="status" class="mb-2 block text-sm font-semibold text-slate-700">Status</label>
-            <select name="status" id="status"
-                class="w-full rounded-2xl border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                required>
-                @foreach (['draft', 'sent', 'viewed', 'accepted', 'rejected'] as $status)
-                    <option value="{{ $status }}" @selected(old('status', $proposal->status ?? 'draft') === $status)>
-                        {{ ucfirst($status) }}
-                    </option>
-                @endforeach
-            </select>
-            @error('status')
-                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-            @enderror
-        </div>
     </div>
 
     <div>
@@ -60,7 +51,7 @@
         <div>
             <label for="valid_until" class="mb-2 block text-sm font-semibold text-slate-700">Valid Until</label>
             <input type="date" name="valid_until" id="valid_until"
-                value="{{ old('valid_until', isset($proposal->valid_until) ? $proposal->valid_until->format('Y-m-d') : '') }}"
+                value="{{ old('valid_until', (isset($proposal) ? $proposal->valid_until : $defaultValidUntil)?->format('Y-m-d')) }}"
                 class="w-full rounded-2xl border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             @error('valid_until')
                 <p class="mt-2 text-sm text-red-600">{{ $message }}</p>

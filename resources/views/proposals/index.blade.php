@@ -20,6 +20,8 @@
         </div>
     </x-slot>
 
+    <x-flash />
+
     <div class="space-y-6">
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -87,6 +89,11 @@
                     Viewed
                 </a>
 
+                <a href="{{ route('proposals.index', ['alert' => 'follow_up_due']) }}"
+                    class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $alert === 'follow_up_due' ? 'bg-amber-600 text-white shadow-sm' : 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100' }}">
+                    Follow-up Due
+                </a>
+
                 <a href="{{ route('proposals.index', ['alert' => 'expiring']) }}"
                     class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $alert === 'expiring' ? 'bg-orange-600 text-white shadow-sm' : 'border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100' }}">
                     Expiring Soon
@@ -100,6 +107,11 @@
                 <a href="{{ route('proposals.index', ['alert' => 'stale_sent']) }}"
                     class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $alert === 'stale_sent' ? 'bg-rose-600 text-white shadow-sm' : 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100' }}">
                     Stale Sent
+                </a>
+
+                <a href="{{ route('proposals.index', ['quick' => 'archived']) }}"
+                    class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $quick === 'archived' ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
+                    Archived
                 </a>
             </div>
         </div>
@@ -221,6 +233,7 @@
                         <span class="rounded-full bg-white px-3 py-1 text-slate-700 shadow-sm">
                             Alert:
                             {{ match ($alert) {
+                                'follow_up_due' => 'Follow-up Due',
                                 'expiring' => 'Expiring Soon',
                                 'viewed_pending' => 'Viewed but Pending',
                                 'stale_sent' => 'Stale Sent',
@@ -298,10 +311,14 @@
                                     <tr class="align-top">
                                         <td class="px-5 py-4">
                                             <div class="max-w-xs">
-                                                <a href="{{ route('proposals.show', $proposal) }}"
-                                                    class="font-semibold leading-6 text-slate-900 hover:text-indigo-600">
-                                                    {{ $proposal->title }}
-                                                </a>
+                                                @if ($proposal->trashed())
+                                                    <span class="font-semibold leading-6 text-slate-500">{{ $proposal->title }}</span>
+                                                @else
+                                                    <a href="{{ route('proposals.show', $proposal) }}"
+                                                        class="font-semibold leading-6 text-slate-900 hover:text-indigo-600">
+                                                        {{ $proposal->title }}
+                                                    </a>
+                                                @endif
                                             </div>
                                         </td>
 
@@ -326,41 +343,52 @@
 
                                         <td class="px-5 py-4">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <a href="{{ route('proposals.show', $proposal) }}"
-                                                    class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-                                                    View
-                                                </a>
+                                                @if ($proposal->trashed())
+                                                    <form action="{{ route('proposals.restore', $proposal) }}" method="POST" class="inline">
+                                                        @csrf
 
-                                                @unless ($proposal->isFinalized())
-                                                    <a href="{{ route('proposals.edit', $proposal) }}"
-                                                        class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
-                                                        Edit
+                                                        <button type="submit"
+                                                            class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+                                                            Restore
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <a href="{{ route('proposals.show', $proposal) }}"
+                                                        class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                                                        View
                                                     </a>
-                                                @endunless
 
-                                                <a href="{{ route('proposals.delivery-center', $proposal) }}"
-                                                    class="inline-flex items-center rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition">
-                                                    Delivery
-                                                </a>
+                                                    @unless ($proposal->isFinalized())
+                                                        <a href="{{ route('proposals.edit', $proposal) }}"
+                                                            class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
+                                                            Edit
+                                                        </a>
+                                                    @endunless
 
-                                                <a href="{{ route('proposals.pdf.view', $proposal) }}"
-                                                    target="_blank"
-                                                    class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-                                                    PDF
-                                                </a>
+                                                    <a href="{{ route('proposals.delivery-center', $proposal) }}"
+                                                        class="inline-flex items-center rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition">
+                                                        Delivery
+                                                    </a>
 
-                                                <form action="{{ route('proposals.destroy', $proposal) }}"
-                                                    method="POST"
-                                                    onsubmit="return confirm('Are you sure you want to delete this proposal?')"
-                                                    class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
+                                                    <a href="{{ route('proposals.pdf.view', $proposal) }}"
+                                                        target="_blank"
+                                                        class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                                                        PDF
+                                                    </a>
 
-                                                    <button type="submit"
-                                                        class="inline-flex items-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition">
-                                                        Delete
-                                                    </button>
-                                                </form>
+                                                    <form action="{{ route('proposals.destroy', $proposal) }}"
+                                                        method="POST"
+                                                        onsubmit="return confirm('Archive this proposal? Its public link stops working until you restore it.')"
+                                                        class="inline">
+                                                        @csrf
+                                                        @method('DELETE')
+
+                                                        <button type="submit"
+                                                            class="inline-flex items-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition">
+                                                            Archive
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>

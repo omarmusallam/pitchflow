@@ -14,6 +14,7 @@ class ProposalItemSeeder extends Seeder
 
         if ($proposals->isEmpty()) {
             $this->command->warn('No proposals found. Pricing item seeding aborted.');
+
             return;
         }
 
