@@ -111,7 +111,7 @@ class ProposalItemController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000000'],
             'unit_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Proposal::MAX_AMOUNT],
         ]);
 

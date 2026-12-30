@@ -73,7 +73,7 @@ class ArchivingTest extends TestCase
         $owner = $this->ownerOf($proposal);
         $other = $this->createProposal(['status' => 'draft'], $owner);
         $proposal->client->delete();
-        $data = ['title' => 'Same client', 'valid_until' => $proposal->valid_until->toDateString()];
+        $data = ['title' => 'Same client', 'currency' => 'USD', 'language' => 'en', 'valid_until' => $proposal->valid_until->toDateString()];
 
         $this->actingAs($owner);
         $this->get("/proposals/{$proposal->id}/edit")->assertOk()->assertSee('(archived)');

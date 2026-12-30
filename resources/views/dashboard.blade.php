@@ -55,7 +55,7 @@
             <div class="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">Average Proposal Value</p>
                 <p class="mt-4 text-3xl font-bold tracking-tight text-slate-950">
-                    ${{ number_format($avgProposalValue, 2) }}</p>
+                    {{ $avgProposalValue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Average total value per proposal</p>
             </div>
         </section>
@@ -76,7 +76,7 @@
             <div class="rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">This Month Revenue</p>
                 <p class="mt-4 text-3xl font-bold tracking-tight text-slate-950">
-                    ${{ number_format($thisMonthRevenue, 2) }}</p>
+                    {{ $thisMonthRevenue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Accepted revenue this month</p>
             </div>
 
@@ -140,7 +140,7 @@
                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Accepted Revenue
                         </p>
                         <p class="mt-3 text-3xl font-bold tracking-tight text-emerald-950">
-                            ${{ number_format((float) $acceptedRevenue, 2) }}
+                            {{ $acceptedRevenue }}
                         </p>
                         <p class="mt-2 text-sm text-emerald-800">
                             Total value of accepted proposals
@@ -150,7 +150,7 @@
                     <div class="rounded-[24px] bg-blue-50 p-5">
                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">Pipeline Value</p>
                         <p class="mt-3 text-3xl font-bold tracking-tight text-blue-950">
-                            ${{ number_format((float) $pipelineValue, 2) }}
+                            {{ $pipelineValue }}
                         </p>
                         <p class="mt-2 text-sm text-blue-800">
                             Draft, sent, and viewed proposals still in play
@@ -407,7 +407,7 @@
             <div class="rounded-[32px] border border-slate-200/80 bg-white p-8 shadow-sm">
                 <div>
                     <p class="text-sm font-medium text-slate-500">Monthly Revenue</p>
-                    <h3 class="mt-1 text-2xl font-bold tracking-tight text-slate-950">Accepted revenue by month</h3>
+                    <h3 class="mt-1 text-2xl font-bold tracking-tight text-slate-950">Accepted revenue by month ({{ $currency }})</h3>
                 </div>
 
                 <div class="mt-8 space-y-5">
@@ -423,7 +423,7 @@
                             <div class="mb-2 flex items-center justify-between text-sm">
                                 <span class="font-medium text-slate-700">{{ $month['label'] }}</span>
                                 <span
-                                    class="font-semibold text-slate-900">${{ number_format($month['revenue'], 2) }}</span>
+                                    class="font-semibold text-slate-900">{{ \App\Support\Money::format($month['revenue'], $currency) }}</span>
                             </div>
 
                             <div class="h-3 rounded-full bg-slate-100">
@@ -587,7 +587,7 @@
                                         {{ ucfirst($proposal->status) }}
                                     </td>
                                     <td class="px-5 py-4 text-sm font-semibold text-slate-900">
-                                        ${{ number_format((float) $proposal->total, 2) }}
+                                        {{ $proposal->money($proposal->total) }}
                                     </td>
                                     <td class="px-5 py-4 text-sm text-slate-500">
                                         {{ $proposal->updated_at->diffForHumans() }}

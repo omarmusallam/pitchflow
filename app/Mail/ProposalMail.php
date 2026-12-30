@@ -14,7 +14,9 @@ class ProposalMail extends Mailable
         public readonly Proposal $proposal,
         private readonly string $subjectLine,
         public readonly string $body,
-    ) {}
+    ) {
+        $this->locale($proposal->language);
+    }
 
     public function envelope(): Envelope
     {

@@ -20,7 +20,7 @@ class ProposalRulesTest extends TestCase
         $this->actingAs($this->ownerOf($existing));
 
         $this->get('/proposals/create')->assertSee('value="'.today()->addDays(21)->toDateString().'"', false);
-        $this->post('/proposals', ['client_id' => $existing->client_id, 'title' => 'New one', 'status' => 'accepted'])
+        $this->post('/proposals', $this->formData($existing, ['title' => 'New one', 'status' => 'accepted']))
             ->assertSessionHasNoErrors();
 
         $this->assertSame('draft', Proposal::firstWhere('title', 'New one')->status);
@@ -39,7 +39,7 @@ class ProposalRulesTest extends TestCase
     public function test_dates_in_the_past_are_refused_unless_they_were_already_there(): void
     {
         $proposal = $this->createProposal(['status' => 'draft', 'valid_until' => now()->subDays(3)]);
-        $data = ['client_id' => $proposal->client_id, 'title' => 'T'];
+        $data = $this->formData($proposal);
         $this->actingAs($this->ownerOf($proposal));
 
         $this->put("/proposals/{$proposal->id}", $data + ['valid_until' => now()->subDay()->toDateString()])->assertSessionHasErrors('valid_until');
@@ -50,7 +50,7 @@ class ProposalRulesTest extends TestCase
     public function test_the_discount_cannot_be_higher_than_the_subtotal(): void
     {
         $proposal = $this->createProposal();
-        $data = ['client_id' => $proposal->client_id, 'title' => 'T'];
+        $data = $this->formData($proposal);
         $this->actingAs($this->ownerOf($proposal));
 
         $this->put("/proposals/{$proposal->id}", $data + ['discount' => 1500.01])->assertSessionHasErrors('discount');

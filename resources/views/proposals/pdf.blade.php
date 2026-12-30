@@ -2,12 +2,37 @@
     $workspace = $proposal->workspace;
     $platform = platform_settings();
     $showBranding = $workspace->show_branding_on_pdf;
+    $logo = $showBranding ? $workspace->logoDataUri() : null;
     $colors = $showBranding
         ? $workspace->brandColors()
         : ['primary' => \App\Models\Workspace::DEFAULT_PRIMARY_COLOR, 'accent' => \App\Models\Workspace::DEFAULT_ACCENT_COLOR];
+
+    // Dompdf has no right-to-left layout, so columns are written in the order they are drawn.
+    $rtl = app()->getLocale() === 'ar';
+    $columns = fn (array $parts) => $rtl ? array_reverse($parts) : $parts;
+    $label = fn (string $key, float $width, float $size, bool $bold = false, array $replace = []) => $pdfText->render(
+        __("client.{$key}", $replace), $width, $size, $bold
+    );
+    $date = fn ($value) => $value->translatedFormat('j F Y');
+
+    $summary = [
+        [['subtotal'], $proposal->money($proposal->subtotal)],
+        [['discount'], $proposal->money($proposal->discount)],
+    ];
+    if ((float) $proposal->tax_rate > 0) {
+        $summary[] = [['tax', ['rate' => (float) $proposal->tax_rate]], $proposal->money($proposal->tax_total)];
+    }
+
+    $details = array_filter([
+        [['status'], __('client.statuses.'.$proposal->status)],
+        [['created'], $date($proposal->created_at)],
+        $proposal->valid_until ? [['valid_until_label'], $date($proposal->valid_until)] : null,
+        [['currency'], $proposal->currency],
+        $proposal->sent_at ? [['sent'], $date($proposal->sent_at)] : null,
+    ]);
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ app()->getLocale() }}">
 
 <head>
     <meta charset="utf-8">
@@ -310,6 +335,71 @@
         .empty-text {
             color: #64748b;
         }
+
+        .logo {
+            display: inline-block;
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 6px 8px;
+            margin-bottom: 12px;
+        }
+
+        .logo img {
+            height: 34px;
+            max-width: 180px;
+        }
+
+        .decision {
+            border: 1px solid #a7f3d0;
+            background: #ecfdf5;
+            color: #047857;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+
+        .decision.rejected {
+            border-color: #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+        }
+
+        .nowrap {
+            white-space: nowrap;
+        }
+
+        @if ($rtl)
+            /* Letter spacing would tear joined Arabic letters apart. */
+            * {
+                letter-spacing: 0 !important;
+            }
+
+            body,
+            table.items th {
+                text-align: right;
+            }
+
+            .hero-side {
+                padding-left: 0;
+                padding-right: 16px;
+            }
+
+            .content-col {
+                padding-right: 0;
+                padding-left: 18px;
+            }
+
+            .summary-value,
+            .meta-value {
+                text-align: left;
+            }
+
+            .totals-box {
+                margin-left: 0;
+                margin-right: auto;
+            }
+        @endif
     </style>
 </head>
 
@@ -320,118 +410,88 @@
         <div class="hero">
             <table class="hero-table">
                 <tr>
-                    <td>
-                        @if ($showBranding)
-                            <div class="brand-name">{{ $pdfText->render($workspace->displayName(), 425, 15, true) }}</div>
+                    @foreach ($columns(['main', 'side']) as $column)
+                        @if ($column === 'main')
+                            <td>
+                                @if ($logo)
+                                    <div class="logo"><img src="{{ $logo }}" alt=""></div>
+                                @endif
+
+                                @if ($showBranding)
+                                    <div class="brand-name">{{ $pdfText->render($workspace->displayName(), 425, 15, true) }}</div>
+                                @endif
+
+                                <div class="eyebrow">{{ $label('proposal', 425, 9, true) }}</div>
+                                <h1 class="hero-title">{{ $pdfText->render($proposal->title, 425, 28, true) }}</h1>
+                                <div class="hero-intro">{{ $pdfText->render($proposal->intro_message ?: __('client.default_intro'), 425, 11) }}</div>
+                            </td>
+                        @else
+                            <td class="hero-side">
+                                <div class="hero-card">
+                                    <div class="hero-card-label">{{ $label('prepared_for', 170, 9, true) }}</div>
+                                    <div class="hero-card-name">{{ $pdfText->render($proposal->client?->name ?? __('client.unknown_client'), 170, 18, true) }}</div>
+
+                                    @if ($proposal->client?->company)
+                                        <div class="hero-card-text">{{ $pdfText->render($proposal->client->company, 170, 10) }}</div>
+                                    @endif
+
+                                    @if ($proposal->client?->email)
+                                        <div class="hero-card-text" style="margin-top: 8px;">{{ $proposal->client->email }}</div>
+                                    @endif
+
+                                    @if ($proposal->valid_until)
+                                        <div class="hero-card-text" style="margin-top: 10px;">{{ $label('valid_until', 170, 10, false, ['date' => $date($proposal->valid_until)]) }}</div>
+                                    @endif
+                                </div>
+                            </td>
                         @endif
-
-                        <div class="eyebrow">Proposal</div>
-                        <h1 class="hero-title">{{ $pdfText->render($proposal->title, 425, 28, true) }}</h1>
-                        <div class="hero-intro">{{ $pdfText->render($proposal->intro_message ?: 'A professional proposal prepared for client review.', 425, 11) }}</div>
-                    </td>
-
-                    <td class="hero-side">
-                        <div class="hero-card">
-                            <div class="hero-card-label">Prepared For</div>
-                            <div class="hero-card-name">
-                                {{ $pdfText->render($proposal->client?->name ?? 'Unknown Client', 170, 18, true) }}
-                            </div>
-                            <div class="hero-card-text">
-                                {{ $pdfText->render($proposal->client?->company ?: 'Independent Client', 170, 10) }}
-                            </div>
-
-                            @if ($proposal->client?->email)
-                                <div class="hero-card-text" style="margin-top: 8px;">
-                                    {{ $proposal->client->email }}
-                                </div>
-                            @endif
-
-                            @if ($proposal->valid_until)
-                                <div class="hero-card-text" style="margin-top: 10px;">
-                                    Valid until {{ $proposal->valid_until->format('M d, Y') }}
-                                </div>
-                            @endif
-                        </div>
-                    </td>
+                    @endforeach
                 </tr>
             </table>
         </div>
 
+        @if ($proposal->decisionSummary())
+            <div class="decision {{ $proposal->status }}">{{ $pdfText->render($proposal->decisionSummary(), 700, 11, true) }}</div>
+        @endif
+
         <table class="main-layout">
             <tr>
-                <td class="content-col">
-                    @if ($proposal->sections->count())
-                        @foreach ($proposal->sections as $section)
-                            @if ($loop->index < 4)
-                                <div class="section">
-                                    <div class="section-type">{{ $pdfText->render($section->type ?: 'section', 460, 9, true) }}</div>
-                                    <h2 class="section-title">{{ $pdfText->render($section->title, 460, 20, true) }}</h2>
-                                    <div class="section-content">{{ $pdfText->render($section->content ?: 'No content available.', 460, 11) }}</div>
-                                </div>
-                            @endif
-                        @endforeach
+                @foreach ($columns(['content', 'side']) as $column)
+                    @if ($column === 'content')
+                        <td class="content-col">
+                            @forelse ($proposal->sections->take(4) as $section)
+                                @include('proposals._pdf-section', ['width' => 460])
+                            @empty
+                                <div class="empty-text">{{ $label('no_sections', 460, 11) }}</div>
+                            @endforelse
+                        </td>
                     @else
-                        <div class="section">
-                            <div class="section-type">overview</div>
-                            <h2 class="section-title">Proposal Overview</h2>
-                            <div class="section-content empty-text">
-                                No structured sections available yet.
+                        <td class="side-col">
+                            <div class="side-block">
+                                <div class="side-block-title">{{ $label('summary', 190, 10, true) }}</div>
+                                @include('proposals._pdf-totals', ['labelWidth' => 95])
                             </div>
-                        </div>
+
+                            <div class="side-block">
+                                <div class="side-block-title">{{ $label('details', 190, 10, true) }}</div>
+
+                                <table class="meta-table">
+                                    @foreach ($details as [$name, $value])
+                                        <tr>
+                                            @foreach ($columns(['label', 'value']) as $cell)
+                                                @if ($cell === 'label')
+                                                    <td class="meta-label">{{ $label($name[0], 85, 10) }}</td>
+                                                @else
+                                                    <td class="meta-value">{{ $pdfText->render($value, 120, 10, true, $rtl ? 'left' : 'right') }}</td>
+                                                @endif
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </table>
+                            </div>
+                        </td>
                     @endif
-                </td>
-
-                <td class="side-col">
-                    <div class="side-block">
-                        <div class="side-block-title">Proposal Summary</div>
-
-                        <table class="summary-table">
-                            <tr>
-                                <td class="summary-label">Status</td>
-                                <td class="summary-value">{{ ucfirst($proposal->status) }}</td>
-                            </tr>
-                            <tr>
-                                <td class="summary-label">Subtotal</td>
-                                <td class="summary-value">${{ number_format((float) $proposal->subtotal, 2) }}</td>
-                            </tr>
-                            <tr>
-                                <td class="summary-label">Discount</td>
-                                <td class="summary-value">${{ number_format((float) $proposal->discount, 2) }}</td>
-                            </tr>
-                            <tr class="summary-total">
-                                <td>Total</td>
-                                <td style="text-align: right;">${{ number_format((float) $proposal->total, 2) }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="side-block">
-                        <div class="side-block-title">Proposal Details</div>
-
-                        <table class="meta-table">
-                            <tr>
-                                <td class="meta-label">Created</td>
-                                <td class="meta-value">{{ $proposal->created_at->format('M d, Y') }}</td>
-                            </tr>
-                            <tr>
-                                <td class="meta-label">Valid Until</td>
-                                <td class="meta-value">
-                                    {{ $proposal->valid_until ? $proposal->valid_until->format('M d, Y') : '—' }}
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="meta-label">Currency</td>
-                                <td class="meta-value">USD</td>
-                            </tr>
-                            @if ($proposal->sent_at)
-                                <tr>
-                                    <td class="meta-label">Sent At</td>
-                                    <td class="meta-value">{{ $proposal->sent_at->format('M d, Y') }}</td>
-                                </tr>
-                            @endif
-                        </table>
-                    </div>
-                </td>
+                @endforeach
             </tr>
         </table>
     </div>
@@ -439,71 +499,51 @@
     <div class="page-break"></div>
 
     <div class="page">
-        @if ($proposal->sections->count() > 4)
-            @foreach ($proposal->sections as $section)
-                @if ($loop->index >= 4)
-                    <div class="section">
-                        <div class="section-type">{{ $pdfText->render($section->type ?: 'section', 460, 9, true) }}</div>
-                        <h2 class="section-title">{{ $pdfText->render($section->title, 715, 20, true) }}</h2>
-                        <div class="section-content">{{ $pdfText->render($section->content ?: 'No content available.', 715, 11) }}</div>
-                    </div>
-                @endif
-            @endforeach
-        @endif
+        @foreach ($proposal->sections->skip(4) as $section)
+            @include('proposals._pdf-section', ['width' => 715])
+        @endforeach
 
         <div class="pricing-header">
-            <h2 class="pricing-title">Pricing Items</h2>
-            <p class="pricing-subtitle">
-                A clear breakdown of the quoted services and final pricing.
-            </p>
+            <h2 class="pricing-title">{{ $label('pricing', 715, 20, true) }}</h2>
         </div>
 
         @if ($proposal->items->count())
             <table class="items">
                 <thead>
                     <tr>
-                        <th style="width: 42%;">Item</th>
-                        <th style="width: 14%;">Quantity</th>
-                        <th style="width: 20%;">Unit Price</th>
-                        <th style="width: 24%;">Total</th>
+                        @foreach ($columns([['item', 42], ['quantity', 14], ['unit_price', 20], ['total', 24]]) as [$name, $width])
+                            <th style="width: {{ $width }}%;">{{ $label($name, $width * 6, 9, true) }}</th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($proposal->items as $item)
                         <tr>
-                            <td>
-                                <div class="item-name">{{ $pdfText->render($item->name, 270, 11, true) }}</div>
-                                @if ($item->description)
-                                    <div class="item-description">{{ $pdfText->render($item->description, 270, 10) }}</div>
+                            @foreach ($columns(['item', 'quantity', 'unit_price', 'total']) as $cell)
+                                @if ($cell === 'item')
+                                    <td>
+                                        <div class="item-name">{{ $pdfText->render($item->name, 270, 11, true) }}</div>
+                                        @if ($item->description)
+                                            <div class="item-description">{{ $pdfText->render($item->description, 270, 10) }}</div>
+                                        @endif
+                                    </td>
+                                @elseif ($cell === 'quantity')
+                                    <td>{{ $item->displayQuantity() }}</td>
+                                @else
+                                    <td class="nowrap">{{ $proposal->money($item->$cell) }}</td>
                                 @endif
-                            </td>
-                            <td>{{ $item->quantity }}</td>
-                            <td>${{ number_format((float) $item->unit_price, 2) }}</td>
-                            <td>${{ number_format((float) $item->total, 2) }}</td>
+                            @endforeach
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         @else
-            <p class="empty-text">No pricing items available.</p>
+            <div class="empty-text">{{ $label('no_items', 715, 11) }}</div>
         @endif
 
         <div class="totals-wrap">
             <div class="totals-box">
-                <table class="summary-table">
-                    <tr>
-                        <td class="summary-label">Subtotal</td>
-                        <td class="summary-value">${{ number_format((float) $proposal->subtotal, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="summary-label">Discount</td>
-                        <td class="summary-value">${{ number_format((float) $proposal->discount, 2) }}</td>
-                    </tr>
-                    <tr class="summary-total">
-                        <td>Total</td>
-                        <td style="text-align: right;">${{ number_format((float) $proposal->total, 2) }}</td>
-                    </tr>
-                </table>
+                @include('proposals._pdf-totals', ['labelWidth' => 110])
             </div>
         </div>
 
@@ -518,9 +558,7 @@
                 @endforeach
             @endif
 
-            <div style="margin-top: 6px;">
-                Generated {{ $platform->show_platform_branding ? 'with '.$platform->app_name.' ' : '' }}on {{ now()->format('M d, Y') }}
-            </div>
+            <div style="margin-top: 6px;">{{ $pdfText->render(__($platform->show_platform_branding ? 'client.generated_with' : 'client.generated', ['app' => $platform->app_name, 'date' => $date(now())]), 715, 9, align: 'center') }}</div>
         </div>
     </div>
 </body>

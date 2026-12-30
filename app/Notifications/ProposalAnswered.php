@@ -34,10 +34,14 @@ class ProposalAnswered extends Notification implements ShouldQueue
     {
         $message = (new MailMessage)
             ->subject('Proposal '.$this->decision.': '.$this->proposal->title)
-            ->line('Your client '.$this->decision.' the proposal with a total of $'.number_format((float) $this->proposal->total, 2).'.');
+            ->line(($this->proposal->decided_by_name ?: 'Your client').' '.$this->decision.' the proposal with a total of '.$this->proposal->money($this->proposal->total).'.');
 
         if ($this->decision === 'accepted') {
             $message->success();
+        }
+
+        if ($this->proposal->decision_note) {
+            $message->line('Reason: '.$this->proposal->decision_note);
         }
 
         return $message->action('Open proposal', route('proposals.show', $this->proposal));

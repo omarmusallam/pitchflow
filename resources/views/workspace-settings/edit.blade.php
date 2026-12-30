@@ -30,7 +30,8 @@
         </div>
     @endif
 
-    <form action="{{ route('workspace-settings.update') }}" method="POST" class="space-y-6">
+    <form action="{{ route('workspace-settings.update') }}" method="POST" enctype="multipart/form-data"
+        class="space-y-6">
         @csrf
         @method('PATCH')
 
@@ -71,6 +72,26 @@
                         <input type="text" name="accent_color" id="accent_color"
                             value="{{ old('accent_color', $workspace->accent_color) }}" placeholder="#0F172A"
                             class="w-full rounded-2xl border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="logo" class="mb-2 block text-sm font-semibold text-slate-700">Logo</label>
+
+                        @if ($workspace->logoUrl())
+                            <div class="mb-4 flex flex-wrap items-center gap-4">
+                                <img src="{{ $workspace->logoUrl() }}" alt="Current logo"
+                                    class="h-14 w-auto max-w-[220px] rounded-xl border border-slate-200 bg-white object-contain p-2">
+                                <label class="flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" name="remove_logo" value="1"
+                                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    Remove this logo
+                                </label>
+                            </div>
+                        @endif
+
+                        <input type="file" name="logo" id="logo" accept="image/png,image/jpeg"
+                            class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                        <p class="mt-2 text-xs text-slate-500">PNG or JPG, up to 2 MB. Shown on client pages and in PDFs.</p>
                     </div>
                 </div>
             </div>
@@ -148,6 +169,32 @@
                             max="90"
                             value="{{ old('default_validity_days', $workspace->default_validity_days) }}"
                             class="w-full rounded-2xl border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="grid gap-5 md:grid-cols-3">
+                        <div>
+                            <label for="default_language" class="mb-2 block text-sm font-semibold text-slate-700">Client Language</label>
+                            <select name="default_language" id="default_language" class="w-full rounded-2xl border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                @foreach (['en' => 'English', 'ar' => 'العربية'] as $code => $label)
+                                    <option value="{{ $code }}" @selected(old('default_language', $workspace->default_language) === $code)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="default_currency" class="mb-2 block text-sm font-semibold text-slate-700">Currency</label>
+                            <select name="default_currency" id="default_currency" class="w-full rounded-2xl border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                @foreach (\App\Support\Money::CURRENCIES as $code => $label)
+                                    <option value="{{ $code }}" @selected(old('default_currency', $workspace->default_currency) === $code)>{{ $code }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="default_tax_rate" class="mb-2 block text-sm font-semibold text-slate-700">Tax Rate (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" name="default_tax_rate" id="default_tax_rate"
+                                value="{{ old('default_tax_rate', (float) $workspace->default_tax_rate) }}" class="w-full rounded-2xl border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        </div>
                     </div>
 
                     <div>

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProposalActivity;
+use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
@@ -14,47 +16,31 @@ class DashboardController extends Controller
 
         abort_unless($workspace, 404);
 
-        $workspace->load([
-            'clients',
-            'proposals.client',
-            'proposals.activities',
-        ]);
+        $currency = $workspace->default_currency;
+        $proposals = fn () => $workspace->proposals();
 
-        $proposals = $workspace->proposals->sortByDesc('created_at')->values();
-        $clients = $workspace->clients;
+        $totalClients = $workspace->clients()->count();
 
-        $totalClients = $clients->count();
-        $totalProposals = $proposals->count();
-
-        $draftCount = $proposals->where('status', 'draft')->count();
-        $sentCount = $proposals->where('status', 'sent')->count();
-        $viewedCount = $proposals->where('status', 'viewed')->count();
-        $acceptedCount = $proposals->where('status', 'accepted')->count();
-        $rejectedCount = $proposals->where('status', 'rejected')->count();
+        $statusCounts = $proposals()->groupBy('status')->selectRaw('status, count(*) as proposals_count')->pluck('proposals_count', 'status');
+        $totalProposals = $statusCounts->sum();
+        $draftCount = $statusCounts->get('draft', 0);
+        $sentCount = $statusCounts->get('sent', 0);
+        $viewedCount = $statusCounts->get('viewed', 0);
+        $acceptedCount = $statusCounts->get('accepted', 0);
+        $rejectedCount = $statusCounts->get('rejected', 0);
 
         $acceptanceRate = $totalProposals > 0
             ? round(($acceptedCount / $totalProposals) * 100, 1)
             : 0;
 
-        $acceptedRevenue = (float) $proposals
-            ->where('status', 'accepted')
-            ->sum('total');
+        $acceptedRevenue = Money::formatTotals($proposals()->where('status', 'accepted')->totalsByCurrency(), $currency);
+        $pipelineValue = Money::formatTotals($proposals()->whereIn('status', ['draft', 'sent', 'viewed'])->totalsByCurrency(), $currency);
 
-        $pipelineValue = (float) $proposals
-            ->whereIn('status', ['draft', 'sent', 'viewed'])
-            ->sum('total');
+        // An average only makes sense within one currency.
+        $avgProposalValue = Money::format($proposals()->where('currency', $currency)->avg('total'), $currency);
 
-        $avgProposalValue = $totalProposals > 0
-            ? round((float) ($proposals->avg('total') ?? 0), 2)
-            : 0;
-
-        $recentProposals = $proposals->take(6);
-
-        $recentActivities = $proposals
-            ->flatMap(fn ($proposal) => $proposal->activities)
-            ->sortByDesc('created_at')
-            ->take(8)
-            ->values();
+        $recentProposals = $proposals()->with('client')->latest()->limit(6)->get();
+        $recentActivities = ProposalActivity::whereIn('proposal_id', $proposals()->select('id'))->latest()->limit(8)->get();
 
         $statusBreakdown = [
             ['label' => 'Draft', 'count' => $draftCount],
@@ -66,75 +52,54 @@ class DashboardController extends Controller
 
         $maxStatusCount = max(array_column($statusBreakdown, 'count')) ?: 1;
 
-        // Monthly analytics
-        $months = collect(range(5, 1, -1))
-            ->map(fn ($offset) => Carbon::now()->startOfMonth()->subMonths($offset))
-            ->push(Carbon::now()->startOfMonth())
-            ->values();
+        // Proposals count in the month they were created, answers and revenue
+        // in the month the client decided.
+        $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
 
-        $monthlyProposalSeries = $months->map(function ($month) use ($proposals) {
-            $monthStart = $month->copy()->startOfMonth();
-            $monthEnd = $month->copy()->endOfMonth();
+        $created = $proposals()->where('created_at', '>=', $months->first())->get(['created_at'])
+            ->countBy(fn ($proposal) => $proposal->created_at->format('Y-m'));
+        $decided = $proposals()->whereIn('status', ['accepted', 'rejected'])->where('decided_at', '>=', $months->first())
+            ->get(['status', 'total', 'currency', 'decided_at'])
+            ->groupBy(fn ($proposal) => $proposal->decided_at->format('Y-m'));
 
-            $monthProposals = $proposals->filter(function ($proposal) use ($monthStart, $monthEnd) {
-                return $proposal->created_at->between($monthStart, $monthEnd);
-            });
+        $monthlyProposalSeries = $months->map(function (Carbon $month) use ($created, $decided, $currency) {
+            $answers = $decided->get($month->format('Y-m'), collect());
 
             return [
                 'label' => $month->format('M Y'),
                 'short_label' => $month->format('M'),
-                'total' => $monthProposals->count(),
-                'accepted' => $monthProposals->where('status', 'accepted')->count(),
-                'rejected' => $monthProposals->where('status', 'rejected')->count(),
-                'revenue' => (float) $monthProposals->where('status', 'accepted')->sum('total'),
+                'total' => $created->get($month->format('Y-m'), 0),
+                'accepted' => $answers->where('status', 'accepted')->count(),
+                'rejected' => $answers->where('status', 'rejected')->count(),
+                'revenue' => (float) $answers->where('status', 'accepted')->where('currency', $currency)->sum('total'),
             ];
         });
 
-        $maxMonthlyProposals = max($monthlyProposalSeries->pluck('total')->max() ?? 0, 1);
-        $maxMonthlyRevenue = max($monthlyProposalSeries->pluck('revenue')->max() ?? 0, 1);
-        $maxMonthlyDecisionCount = max(
-            $monthlyProposalSeries->pluck('accepted')->max() ?? 0,
-            $monthlyProposalSeries->pluck('rejected')->max() ?? 0,
-            1
-        );
+        $maxMonthlyProposals = max($monthlyProposalSeries->max('total'), 1);
+        $maxMonthlyRevenue = max($monthlyProposalSeries->max('revenue'), 1);
+        $maxMonthlyDecisionCount = max($monthlyProposalSeries->max('accepted'), $monthlyProposalSeries->max('rejected'), 1);
 
-        $currentMonth = Carbon::now()->startOfMonth();
-        $previousMonth = Carbon::now()->startOfMonth()->subMonth();
-
-        $currentMonthProposals = $proposals->filter(
-            fn ($proposal) => $proposal->created_at->between(
-                $currentMonth->copy()->startOfMonth(),
-                $currentMonth->copy()->endOfMonth()
-            )
-        );
-
-        $previousMonthProposals = $proposals->filter(
-            fn ($proposal) => $proposal->created_at->between(
-                $previousMonth->copy()->startOfMonth(),
-                $previousMonth->copy()->endOfMonth()
-            )
-        );
-
-        $thisMonthProposalCount = $currentMonthProposals->count();
-        $lastMonthProposalCount = $previousMonthProposals->count();
-        $thisMonthAcceptedCount = $currentMonthProposals->where('status', 'accepted')->count();
-        $thisMonthRevenue = (float) $currentMonthProposals->where('status', 'accepted')->sum('total');
-        $proposalCountDelta = $thisMonthProposalCount - $lastMonthProposalCount;
+        $thisMonthAccepted = $decided->get(now()->format('Y-m'), collect())->where('status', 'accepted');
+        $thisMonthProposalCount = $monthlyProposalSeries->last()['total'];
+        $thisMonthAcceptedCount = $thisMonthAccepted->count();
+        $thisMonthRevenue = Money::formatTotals($thisMonthAccepted->groupBy('currency')->map->sum('total'), $currency);
+        $proposalCountDelta = $thisMonthProposalCount - $monthlyProposalSeries->slice(-2, 1)->first()['total'];
 
         // =========================
         // Follow-up alerts
         // =========================
-        $expiringSoonProposals = $workspace->proposals()->with('client')->expiringSoon()->orderBy('valid_until')->get();
-        $viewedPendingProposals = $workspace->proposals()->with('client')->viewedPending()->oldest('updated_at')->get();
-        $staleSentProposals = $workspace->proposals()->with('client')->staleSent()->oldest('updated_at')->get();
+        $expiringSoonProposals = $workspace->proposals()->with('client')->expiringSoon()->orderBy('valid_until')->limit(5)->get();
+        $viewedPendingProposals = $workspace->proposals()->with('client')->viewedPending()->oldest('updated_at')->limit(5)->get();
+        $staleSentProposals = $workspace->proposals()->with('client')->staleSent()->oldest('updated_at')->limit(5)->get();
 
         $followUpDueCount = $workspace->proposals()->followUpDue()->count();
-        $expiringSoonCount = $expiringSoonProposals->count();
-        $viewedPendingCount = $viewedPendingProposals->count();
-        $staleSentCount = $staleSentProposals->count();
+        $expiringSoonCount = $proposals()->expiringSoon()->count();
+        $viewedPendingCount = $proposals()->viewedPending()->count();
+        $staleSentCount = $proposals()->staleSent()->count();
         $totalFollowUpAlerts = $followUpDueCount + $expiringSoonCount + $viewedPendingCount + $staleSentCount;
 
         return view('dashboard', compact(
+            'currency',
             'totalClients',
             'totalProposals',
             'draftCount',

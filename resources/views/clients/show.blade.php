@@ -43,13 +43,13 @@
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">Accepted Revenue</p>
-                <p class="mt-4 text-3xl font-bold text-slate-900">${{ number_format($acceptedRevenue, 2) }}</p>
+                <p class="mt-4 text-3xl font-bold text-slate-900">{{ $acceptedRevenue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Closed revenue from accepted proposals</p>
             </div>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">Average Proposal Value</p>
-                <p class="mt-4 text-3xl font-bold text-slate-900">${{ number_format($avgProposalValue, 2) }}</p>
+                <p class="mt-4 text-3xl font-bold text-slate-900">{{ $avgProposalValue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Average proposal total for this client</p>
             </div>
         </div>
@@ -95,7 +95,7 @@
                                             {{ ucfirst($proposal->status) }}
                                         </td>
                                         <td class="px-5 py-4 text-sm font-semibold text-slate-900">
-                                            ${{ number_format((float) $proposal->total, 2) }}
+                                            {{ $proposal->money($proposal->total) }}
                                         </td>
                                         <td class="px-5 py-4 text-sm text-slate-500">
                                             {{ $proposal->created_at->format('M d, Y') }}

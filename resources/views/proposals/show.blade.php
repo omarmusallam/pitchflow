@@ -3,7 +3,7 @@
         <div class="flex flex-col gap-5">
             <div>
                 <p class="text-sm font-medium text-slate-500">Proposal details</p>
-                <h2 dir="auto" class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                <h2 dir="auto" class="mt-1 w-fit max-w-full text-2xl font-bold tracking-tight text-slate-900">
                     {{ $proposal->title }}
                 </h2>
                 <p class="mt-2 text-sm text-slate-500">
@@ -102,6 +102,22 @@
                     Delivery Center
                 </a>
 
+                <form action="{{ route('proposals.duplicate', $proposal) }}" method="POST">
+                    @csrf
+                    <button type="submit"
+                        class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition">
+                        Duplicate
+                    </button>
+                </form>
+
+                <form action="{{ route('templates.store', $proposal) }}" method="POST">
+                    @csrf
+                    <button type="submit"
+                        class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition">
+                        Save as Template
+                    </button>
+                </form>
+
                 <a href="{{ route('proposals.index') }}"
                     class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
                     Back
@@ -114,7 +130,11 @@
 
     @if ($proposal->isFinalized())
         <div class="mb-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
-            This proposal is {{ $proposal->status }}, so its content and prices are locked. Reopen it to make changes.
+            {{ $proposal->decisionSummary() ?? 'This proposal is '.$proposal->status.'.' }}
+            @if ($proposal->decision_note)
+                <span dir="auto" class="mt-2 block whitespace-pre-line font-normal text-slate-600">Reason: {{ $proposal->decision_note }}</span>
+            @endif
+            <span class="mt-2 block font-normal text-slate-500">Its content and prices are locked. Reopen it to make changes.</span>
         </div>
     @endif
 
@@ -386,13 +406,13 @@
                                             </div>
                                         </td>
                                         <td class="px-5 py-4 text-sm text-slate-700">
-                                            {{ $item->quantity }}
+                                            {{ $item->displayQuantity() }}
                                         </td>
                                         <td class="px-5 py-4 text-sm text-slate-700">
-                                            ${{ number_format((float) $item->unit_price, 2) }}
+                                            {{ $proposal->money($item->unit_price) }}
                                         </td>
                                         <td class="px-5 py-4 text-sm font-semibold text-slate-900">
-                                            ${{ number_format((float) $item->total, 2) }}
+                                            {{ $proposal->money($item->total) }}
                                         </td>
                                         <td class="px-5 py-4">
                                             <div class="flex items-center justify-end gap-2">
@@ -489,21 +509,30 @@
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-slate-500">Subtotal</span>
                         <span class="text-sm font-semibold text-slate-900">
-                            ${{ number_format((float) $proposal->subtotal, 2) }}
+                            {{ $proposal->money($proposal->subtotal) }}
                         </span>
                     </div>
 
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-slate-500">Discount</span>
                         <span class="text-sm font-semibold text-slate-900">
-                            ${{ number_format((float) $proposal->discount, 2) }}
+                            {{ $proposal->money($proposal->discount) }}
                         </span>
                     </div>
+
+                    @if ((float) $proposal->tax_rate > 0)
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-slate-500">Tax ({{ (float) $proposal->tax_rate }}%)</span>
+                            <span class="text-sm font-semibold text-slate-900">
+                                {{ $proposal->money($proposal->tax_total) }}
+                            </span>
+                        </div>
+                    @endif
 
                     <div class="border-t border-slate-200 pt-4 flex items-center justify-between">
                         <span class="text-sm font-semibold text-slate-700">Total</span>
                         <span class="text-lg font-bold text-slate-900">
-                            ${{ number_format((float) $proposal->total, 2) }}
+                            {{ $proposal->money($proposal->total) }}
                         </span>
                     </div>
                 </div>

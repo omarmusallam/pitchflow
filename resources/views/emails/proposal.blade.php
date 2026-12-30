@@ -1,6 +1,6 @@
 @php($workspace = $proposal->workspace)
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 
 <head>
     <meta charset="utf-8">
@@ -21,7 +21,7 @@
                             @endforeach
                             <p style="margin: 28px 0 0;">
                                 <a href="{{ $url }}"
-                                    style="display: inline-block; padding: 13px 24px; background: #0f172a; border-radius: 10px; color: #ffffff; font-size: 15px; font-weight: bold; text-decoration: none;">View proposal</a>
+                                    style="display: inline-block; padding: 13px 24px; background: #0f172a; border-radius: 10px; color: #ffffff; font-size: 15px; font-weight: bold; text-decoration: none;">{{ __('client.view_proposal') }}</a>
                             </p>
                         </td>
                     </tr>

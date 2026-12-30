@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Proposal;
+use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -35,6 +36,9 @@ class UpdateProposalRequest extends FormRequest
             'discount' => [
                 ...((float) $proposal->subtotal > 0 ? ['lte:'.$proposal->subtotal] : []),
                 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Proposal::MAX_AMOUNT],
+            'currency' => ['required', Rule::in(array_keys(Money::CURRENCIES))],
+            'language' => ['required', 'in:en,ar'],
+            'tax_rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'notes' => ['nullable', 'string', 'max:10000'],
         ];
     }

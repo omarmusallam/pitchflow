@@ -1,3 +1,3 @@
 {!! $body !!}
 
-View proposal: {!! $url !!}
+{!! __('client.view_proposal') !!}: {!! $url !!}

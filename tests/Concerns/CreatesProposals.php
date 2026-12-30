@@ -29,6 +29,11 @@ trait CreatesProposals
         return $proposal->fresh();
     }
 
+    protected function formData(Proposal $proposal, array $changes = []): array
+    {
+        return $changes + ['client_id' => $proposal->client_id, 'title' => 'T', 'currency' => 'USD', 'language' => 'en'];
+    }
+
     protected function ownerOf(Proposal $proposal): User
     {
         return $proposal->workspace->owner;
@@ -38,6 +43,7 @@ trait CreatesProposals
     {
         return $this->post("/p/{$proposal->public_token}/{$decision}", [
             'version' => $version ?? $proposal->fresh()->contentFingerprint(),
+            'name' => 'Sara Ali',
         ]);
     }
 }

@@ -19,9 +19,19 @@ Freelancers often write proposals in documents, send them by email, and lose tra
 - Preview proposals before sending
 - Export to **PDF** (download or view in the browser), with support for **Arabic** and mixed Arabic/English content
 
+### Assistant, templates and copies
+- **Assistant** that turns a client request into a first draft: sections, items and questions to ask. It only uses prices the client mentioned, and the owner reviews everything
+- **Templates** from your own proposals, plus ready-made ones in English and Arabic
+- **Duplicate** any proposal
+
+### Pricing
+- 15 currencies, tax, discounts and decimal quantities
+- Dashboard totals are kept separate per currency
+
 ### Secure client review
 - Each proposal has a unique **tokenized public link** (`/p/{token}`)
-- Clients can **accept or reject** the proposal directly from the link
+- Clients can **accept or reject** the proposal directly from the link, with their name or a reason
+- Client page, PDF and email in **English or Arabic** (right to left)
 - Tokens can be **regenerated** to revoke old links
 - Drafts stay private, and expired proposals can no longer be answered
 - An answer only counts for the exact content and prices the client was shown
@@ -38,7 +48,7 @@ Freelancers often write proposals in documents, send them by email, and lose tra
 - **Clients** management, where removed clients and proposals are **archived** and can be restored
 - **Dashboard**
 - Global **search**
-- **Workspace settings**: brand name, colors, contact details and footer on client pages and PDFs
+- **Workspace settings**: logo, brand name, colors, contact details and footer on client pages and PDFs
 - **Platform settings**, available to platform admins only
 - User profile management, authentication and **email verification** (Laravel Breeze)
 
@@ -79,6 +89,7 @@ npm install && npm run build
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
+php artisan storage:link
 php artisan serve
 ```
 
@@ -93,6 +104,10 @@ php artisan platform:admin you@example.com
 Load demo data with `php artisan db:seed` (sign in with `test@example.com` / `password`). Use it in development only.
 
 Run the tests with `php artisan test`. GitHub runs them on SQLite and MySQL for every push.
+
+### Proposal assistant
+
+Set `ASSISTANT_API_KEY` and `ASSISTANT_MODEL`, and `ASSISTANT_URL` for a provider other than OpenAI. Every provider with an OpenAI-compatible chat endpoint works. Without a key the assistant stays switched off and everything else works as usual.
 
 ### Email, notifications and reminders
 

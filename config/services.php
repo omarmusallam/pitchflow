@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    // Any provider with an OpenAI-compatible chat endpoint.
+    'assistant' => [
+        'url' => env('ASSISTANT_URL', 'https://api.openai.com/v1'),
+        'key' => env('ASSISTANT_API_KEY'),
+        'model' => env('ASSISTANT_MODEL'),
+        'timeout' => env('ASSISTANT_TIMEOUT', 60),
+        'daily_limit' => env('ASSISTANT_DAILY_LIMIT', 20),
+    ],
+
 ];

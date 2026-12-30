@@ -11,6 +11,8 @@
         </div>
     </x-slot>
 
+    <x-flash />
+
     <div class="max-w-5xl">
         <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
             <form action="{{ route('proposals.update', $proposal) }}" method="POST">

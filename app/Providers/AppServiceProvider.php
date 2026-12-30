@@ -45,6 +45,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-answer', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
+        // Every draft costs money at the provider.
+        $tooManyDrafts = fn () => back()->withInput()->with('error', 'You reached the limit of the assistant. Please try again later.');
+
+        RateLimiter::for('assistant', fn (Request $request) => [
+            Limit::perMinute(3)->by('minute:'.$request->user()->id)->response($tooManyDrafts),
+            Limit::perDay((int) config('services.assistant.daily_limit'))->by('day:'.$request->user()->id)->response($tooManyDrafts),
+        ]);
+
         // Proposals go to any address the user types, so sending has to be limited.
         $tooManyEmails = fn () => back()->withInput()->with('error', 'You reached the sending limit. Please try again later.');
 

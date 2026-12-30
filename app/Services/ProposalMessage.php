@@ -18,19 +18,27 @@ class ProposalMessage
 
     public function subject(): string
     {
-        return 'Proposal: '.$this->proposal->title;
+        return $this->text('mail_subject', ['title' => $this->proposal->title]);
     }
 
     public function body(): string
     {
         return implode("\n\n", [
-            'Hi '.$this->proposal->client?->name.',',
-            "I hope you're doing well.",
-            'Please review your proposal using the secure link below:',
+            $this->text('mail_hello', ['name' => $this->proposal->client?->name]),
+            $this->text('mail_hope'),
+            $this->text('mail_link'),
             route('proposals.public', $this->proposal->public_token),
-            'If you have any questions, feel free to reply and I’ll be happy to help.',
+            $this->text('mail_questions'),
             $this->signature(),
         ]);
+    }
+
+    /**
+     * @param  array<string, string|null>  $replace
+     */
+    private function text(string $key, array $replace = []): string
+    {
+        return __("client.{$key}", $replace, $this->proposal->language);
     }
 
     public static function gmailUrl(string $recipient, string $subject, string $body): string
@@ -44,6 +52,6 @@ class ProposalMessage
     {
         $workspace = $this->proposal->workspace;
 
-        return $workspace->email_signature ?: "Best regards,\n".$workspace->owner->name;
+        return $workspace->email_signature ?: $this->text('mail_regards')."\n".$workspace->owner->name;
     }
 }

@@ -96,6 +96,12 @@
                         </x-primary-button>
                     </div>
 
+                    <p class="text-center text-xs leading-5 text-slate-500">
+                        By creating an account you agree to the
+                        <a href="{{ route('terms') }}" target="_blank" class="font-semibold text-slate-700 underline">Terms</a> and have read the
+                        <a href="{{ route('privacy') }}" target="_blank" class="font-semibold text-slate-700 underline">Privacy</a> page.
+                    </p>
+
                     <p class="text-center text-sm text-slate-500">
                         Already have an account?
                         <a href="{{ route('login') }}" class="font-semibold text-indigo-600 hover:text-indigo-700">

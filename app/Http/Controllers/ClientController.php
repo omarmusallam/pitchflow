@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreClientRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\Client;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -51,12 +52,10 @@ class ClientController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $allClients = $workspace->clients()->get();
-
-        $totalClients = $allClients->count();
-        $clientsWithEmail = $allClients->filter(fn ($client) => filled($client->email))->count();
-        $clientsWithCompany = $allClients->filter(fn ($client) => filled($client->company))->count();
-        $clientsWithPhone = $allClients->filter(fn ($client) => filled($client->phone))->count();
+        $totalClients = $workspace->clients()->count();
+        $clientsWithEmail = $workspace->clients()->whereNotNull('email')->count();
+        $clientsWithCompany = $workspace->clients()->whereNotNull('company')->count();
+        $clientsWithPhone = $workspace->clients()->whereNotNull('phone')->count();
 
         return view('clients.index', compact(
             'clients',
@@ -101,13 +100,15 @@ class ClientController extends Controller
         $rejectedCount = $proposals->where('status', 'rejected')->count();
         $pendingCount = $proposals->whereIn('status', ['draft', 'sent', 'viewed'])->count();
 
-        $acceptedRevenue = (float) $proposals
-            ->where('status', 'accepted')
-            ->sum('total');
+        $currency = $client->workspace->default_currency;
 
-        $avgProposalValue = $totalProposals > 0
-            ? round((float) ($proposals->avg('total') ?? 0), 2)
-            : 0;
+        $acceptedRevenue = Money::formatTotals(
+            $client->proposals()->where('status', 'accepted')->totalsByCurrency(),
+            $currency
+        );
+
+        // An average only makes sense within one currency.
+        $avgProposalValue = Money::format($proposals->where('currency', $currency)->avg('total'), $currency);
 
         $acceptanceRate = $totalProposals > 0
             ? round(($acceptedCount / $totalProposals) * 100, 1)

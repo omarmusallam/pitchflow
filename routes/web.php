@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PlatformSettingsController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\ProposalItemController;
 use App\Http\Controllers\ProposalSectionController;
+use App\Http\Controllers\ProposalTemplateController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +22,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::view('/privacy', 'legal.privacy')->name('privacy');
+Route::view('/terms', 'legal.terms')->name('terms');
 
 Route::get('/p/{token}', [ProposalController::class, 'publicShow'])
     ->middleware('throttle:public-proposal')
@@ -46,7 +51,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->withTrashed()
         ->name('clients.restore');
 
+    Route::get('/proposals/assistant', [AssistantController::class, 'create'])->name('assistant.create');
+    Route::post('/proposals/assistant', [AssistantController::class, 'store'])
+        ->middleware('throttle:assistant')
+        ->name('assistant.store');
+
+    Route::get('/templates', [ProposalTemplateController::class, 'index'])->name('templates.index');
+    Route::patch('/templates/{template}', [ProposalTemplateController::class, 'update'])->name('templates.update');
+    Route::delete('/templates/{template}', [ProposalTemplateController::class, 'destroy'])->name('templates.destroy');
+    Route::post('/proposals/{proposal}/template', [ProposalTemplateController::class, 'store'])->name('templates.store');
+
     Route::resource('proposals', ProposalController::class);
+    Route::post('/proposals/{proposal}/duplicate', [ProposalController::class, 'duplicate'])->name('proposals.duplicate');
     Route::post('/proposals/{proposal}/restore', [ProposalController::class, 'restore'])
         ->withTrashed()
         ->name('proposals.restore');
