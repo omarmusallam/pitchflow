@@ -55,7 +55,7 @@
         </div>
 
         <div class="grid gap-6 xl:grid-cols-3">
-            <div class="xl:col-span-2 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+            <div class="min-w-0 xl:col-span-2 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <p class="text-sm font-medium text-slate-500">Proposal History</p>
@@ -64,7 +64,7 @@
                 </div>
 
                 @if ($recentProposals->count())
-                    <div class="mt-8 overflow-hidden rounded-2xl border border-slate-200">
+                    <div class="mt-8 overflow-x-auto rounded-2xl border border-slate-200">
                         <table class="min-w-full divide-y divide-slate-200">
                             <thead class="bg-slate-50">
                                 <tr>
