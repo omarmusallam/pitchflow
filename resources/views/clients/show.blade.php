@@ -25,6 +25,8 @@
         </div>
     </x-slot>
 
+    <x-flash />
+
     <div class="space-y-6">
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -41,19 +43,19 @@
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">Accepted Revenue</p>
-                <p class="mt-4 text-3xl font-bold text-slate-900">${{ number_format($acceptedRevenue, 2) }}</p>
+                <p class="mt-4 text-3xl font-bold text-slate-900">{{ $acceptedRevenue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Closed revenue from accepted proposals</p>
             </div>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <p class="text-sm font-medium text-slate-500">Average Proposal Value</p>
-                <p class="mt-4 text-3xl font-bold text-slate-900">${{ number_format($avgProposalValue, 2) }}</p>
+                <p class="mt-4 text-3xl font-bold text-slate-900">{{ $avgProposalValue }}</p>
                 <p class="mt-2 text-sm text-slate-500">Average proposal total for this client</p>
             </div>
         </div>
 
         <div class="grid gap-6 xl:grid-cols-3">
-            <div class="xl:col-span-2 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+            <div class="min-w-0 xl:col-span-2 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <p class="text-sm font-medium text-slate-500">Proposal History</p>
@@ -62,7 +64,7 @@
                 </div>
 
                 @if ($recentProposals->count())
-                    <div class="mt-8 overflow-hidden rounded-2xl border border-slate-200">
+                    <div class="mt-8 overflow-x-auto rounded-2xl border border-slate-200">
                         <table class="min-w-full divide-y divide-slate-200">
                             <thead class="bg-slate-50">
                                 <tr>
@@ -93,7 +95,7 @@
                                             {{ ucfirst($proposal->status) }}
                                         </td>
                                         <td class="px-5 py-4 text-sm font-semibold text-slate-900">
-                                            ${{ number_format((float) $proposal->total, 2) }}
+                                            {{ $proposal->money($proposal->total) }}
                                         </td>
                                         <td class="px-5 py-4 text-sm text-slate-500">
                                             {{ $proposal->created_at->format('M d, Y') }}

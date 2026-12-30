@@ -41,8 +41,12 @@
                         {{ __('Clients') }}
                     </x-nav-link>
 
-                    <x-nav-link :href="route('proposals.index')" :active="request()->routeIs('proposals.*')">
+                    <x-nav-link :href="route('proposals.index')" :active="request()->routeIs('proposals.*', 'assistant.*')">
                         {{ __('Proposals') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('templates.index')" :active="request()->routeIs('templates.*')">
+                        {{ __('Templates') }}
                     </x-nav-link>
 
                     <x-nav-link :href="route('workspace-settings.edit')" :active="request()->routeIs('workspace-settings.*')">
@@ -58,7 +62,7 @@
             </div>
 
             <div class="hidden min-w-0 items-center gap-4 lg:flex">
-                <form action="{{ route('search.index') }}" method="GET" class="hidden xl:block">
+                <form action="{{ route('search.index') }}" method="GET" class="hidden 2xl:block">
                     <div class="relative">
                         <input
                             type="text"
@@ -223,8 +227,12 @@
                     {{ __('Clients') }}
                 </x-responsive-nav-link>
 
-                <x-responsive-nav-link :href="route('proposals.index')" :active="request()->routeIs('proposals.*')">
+                <x-responsive-nav-link :href="route('proposals.index')" :active="request()->routeIs('proposals.*', 'assistant.*')">
                     {{ __('Proposals') }}
+                </x-responsive-nav-link>
+
+                <x-responsive-nav-link :href="route('templates.index')" :active="request()->routeIs('templates.*')">
+                    {{ __('Templates') }}
                 </x-responsive-nav-link>
 
                 <x-responsive-nav-link :href="route('workspace-settings.edit')" :active="request()->routeIs('workspace-settings.*')">

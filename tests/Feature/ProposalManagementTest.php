@@ -35,7 +35,7 @@ class ProposalManagementTest extends TestCase
             $this->actingAs($this->ownerOf($proposal));
             $responses = [
                 $this->get("{$url}/edit"),
-                $this->put($url, ['client_id' => $proposal->client_id, 'title' => 'Changed', 'status' => 'draft']),
+                $this->put($url, $this->formData($proposal, ['title' => 'Changed'])),
                 $this->get("{$url}/items/create"),
                 $this->post("{$url}/items", $itemData),
                 $this->get("{$url}/items/{$item->id}/edit"),
@@ -137,7 +137,7 @@ class ProposalManagementTest extends TestCase
     public function test_brand_colors_must_be_hex_colors(): void
     {
         $user = User::factory()->create();
-        $data = ['name' => 'Studio', 'default_validity_days' => 7];
+        $data = ['name' => 'Studio', 'default_validity_days' => 7, 'default_currency' => 'USD', 'default_language' => 'en', 'default_tax_rate' => 0];
 
         $this->actingAs($user)->patch('/workspace-settings', $data + ['primary_color' => 'red;x:y'])
             ->assertSessionHasErrors('primary_color');

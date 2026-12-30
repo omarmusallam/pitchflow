@@ -31,7 +31,7 @@ class PlatformSettingsController extends Controller
             'accent_color' => ['nullable', 'string', 'max:20'],
 
             'default_meta_title' => ['nullable', 'string', 'max:255'],
-            'default_meta_description' => ['nullable', 'string'],
+            'default_meta_description' => ['nullable', 'string', 'max:2000'],
 
             'show_platform_branding' => ['nullable', 'boolean'],
 

@@ -18,6 +18,8 @@
         </div>
     </x-slot>
 
+    <x-flash />
+
     <div class="space-y-6">
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -72,6 +74,11 @@
                 <a href="{{ route('clients.index', array_filter(['quick' => 'with_phone'])) }}"
                     class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $quick === 'with_phone' ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
                     With Phone
+                </a>
+
+                <a href="{{ route('clients.index', ['quick' => 'archived']) }}"
+                    class="inline-flex items-center rounded-2xl px-4 py-2 text-sm font-semibold transition {{ $quick === 'archived' ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
+                    Archived
                 </a>
             </div>
         </div>
@@ -201,10 +208,14 @@
                                     <tr class="align-top">
                                         <td class="px-5 py-4">
                                             <div class="max-w-xs">
-                                                <a href="{{ route('clients.show', $client) }}"
-                                                    class="font-semibold leading-6 text-slate-900 hover:text-indigo-600">
-                                                    {{ $client->name }}
-                                                </a>
+                                                @if ($client->trashed())
+                                                    <span class="font-semibold leading-6 text-slate-500">{{ $client->name }}</span>
+                                                @else
+                                                    <a href="{{ route('clients.show', $client) }}"
+                                                        class="font-semibold leading-6 text-slate-900 hover:text-indigo-600">
+                                                        {{ $client->name }}
+                                                    </a>
+                                                @endif
                                             </div>
                                         </td>
 
@@ -226,27 +237,38 @@
 
                                         <td class="px-5 py-4">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <a href="{{ route('clients.show', $client) }}"
-                                                    class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-                                                    View
-                                                </a>
+                                                @if ($client->trashed())
+                                                    <form action="{{ route('clients.restore', $client) }}" method="POST" class="inline">
+                                                        @csrf
 
-                                                <a href="{{ route('clients.edit', $client) }}"
-                                                    class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
-                                                    Edit
-                                                </a>
+                                                        <button type="submit"
+                                                            class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+                                                            Restore
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <a href="{{ route('clients.show', $client) }}"
+                                                        class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                                                        View
+                                                    </a>
 
-                                                <form action="{{ route('clients.destroy', $client) }}" method="POST"
-                                                    onsubmit="return confirm('Are you sure you want to delete this client?')"
-                                                    class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
+                                                    <a href="{{ route('clients.edit', $client) }}"
+                                                        class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
+                                                        Edit
+                                                    </a>
 
-                                                    <button type="submit"
-                                                        class="inline-flex items-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition">
-                                                        Delete
-                                                    </button>
-                                                </form>
+                                                    <form action="{{ route('clients.destroy', $client) }}" method="POST"
+                                                        onsubmit="return confirm('Archive this client? Its proposals stay available.')"
+                                                        class="inline">
+                                                        @csrf
+                                                        @method('DELETE')
+
+                                                        <button type="submit"
+                                                            class="inline-flex items-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition">
+                                                            Archive
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>

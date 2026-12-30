@@ -137,7 +137,7 @@
 
                                 <div
                                     class="rounded-2xl bg-slate-950 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white">
-                                    Live
+                                    Example data
                                 </div>
                             </div>
 
@@ -183,15 +183,16 @@
                             </div>
                         </div>
 
-                        <div
-                            class="absolute -bottom-6 -left-6 hidden w-44 rounded-[24px] border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/60 lg:block">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Delivery</p>
-                            <p class="mt-2 text-sm font-semibold text-slate-900">PDF + Public Link + Email Draft</p>
-                        </div>
                     </div>
                 </div>
             </section>
         </main>
+
+        <footer class="mx-auto flex max-w-7xl flex-wrap gap-6 px-4 py-8 text-sm text-slate-500 sm:px-6 lg:px-8">
+            <span>{{ $platform->app_name }}</span>
+            <a href="{{ route('privacy') }}" class="hover:text-slate-900">Privacy</a>
+            <a href="{{ route('terms') }}" class="hover:text-slate-900">Terms</a>
+        </footer>
     </div>
 </body>
 

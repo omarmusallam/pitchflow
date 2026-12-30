@@ -5,15 +5,25 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\GuardsProposals;
 use App\Http\Requests\StoreProposalRequest;
 use App\Http\Requests\UpdateProposalRequest;
+use App\Mail\ProposalMail;
 use App\Models\Proposal;
+use App\Notifications\ProposalAnswered;
+use App\Notifications\ProposalViewed;
 use App\Services\ProposalActivityService;
+use App\Services\ProposalContent;
+use App\Services\ProposalMessage;
+use App\Support\Money;
 use App\Support\PdfText;
+use App\Support\StarterTemplates;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ProposalController extends Controller
 {
@@ -47,19 +57,10 @@ class ProposalController extends Controller
             ->when($clientId, fn ($query, $clientId) => $query->where('client_id', $clientId))
             ->when($alert, function ($query, $alert) {
                 return match ($alert) {
-                    'expiring' => $query
-                        ->whereIn('status', ['draft', 'sent', 'viewed'])
-                        ->whereDate('valid_until', '>=', now()->toDateString())
-                        ->whereDate('valid_until', '<=', now()->addDays(5)->toDateString()),
-
-                    'viewed_pending' => $query
-                        ->where('status', 'viewed')
-                        ->where('updated_at', '<', now()->subDays(3)),
-
-                    'stale_sent' => $query
-                        ->where('status', 'sent')
-                        ->where('updated_at', '<', now()->subDays(7)),
-
+                    'follow_up_due' => $query->followUpDue(),
+                    'expiring' => $query->expiringSoon(),
+                    'viewed_pending' => $query->viewedPending(),
+                    'stale_sent' => $query->staleSent(),
                     default => $query,
                 };
             })
@@ -69,6 +70,7 @@ class ProposalController extends Controller
                     'accepted' => $query->where('status', 'accepted'),
                     'rejected' => $query->where('status', 'rejected'),
                     'viewed' => $query->where('status', 'viewed'),
+                    'archived' => $query->onlyTrashed(),
                     default => $query,
                 };
             });
@@ -86,14 +88,18 @@ class ProposalController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $allProposals = $workspace->proposals()->get();
         $clients = $workspace->clients()->orderBy('name')->get();
 
-        $totalProposals = $allProposals->count();
-        $acceptedCount = $allProposals->where('status', 'accepted')->count();
-        $rejectedCount = $allProposals->where('status', 'rejected')->count();
-        $pipelineCount = $allProposals->whereIn('status', ['draft', 'sent', 'viewed'])->count();
-        $acceptedRevenue = (float) $allProposals->where('status', 'accepted')->sum('total');
+        $statusCounts = $workspace->proposals()->groupBy('status')->selectRaw('status, count(*) as proposals_count')->pluck('proposals_count', 'status');
+
+        $totalProposals = $statusCounts->sum();
+        $acceptedCount = $statusCounts->get('accepted', 0);
+        $rejectedCount = $statusCounts->get('rejected', 0);
+        $pipelineCount = $statusCounts->only(['draft', 'sent', 'viewed'])->sum();
+        $acceptedRevenue = Money::formatTotals(
+            $workspace->proposals()->where('status', 'accepted')->totalsByCurrency(),
+            $workspace->default_currency
+        );
 
         return view('proposals.index', compact(
             'proposals',
@@ -120,10 +126,18 @@ class ProposalController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('proposals.create', compact('clients'));
+        $defaultValidUntil = today()->addDays($workspace->default_validity_days);
+
+        return view('proposals.create', [
+            'workspace' => $workspace,
+            'clients' => $clients,
+            'defaultValidUntil' => $defaultValidUntil,
+            'starters' => StarterTemplates::names(),
+            'templates' => $workspace->templates()->orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
-    public function store(StoreProposalRequest $request): RedirectResponse
+    public function store(StoreProposalRequest $request, ProposalContent $content): RedirectResponse
     {
         $workspace = auth()->user()->workspace;
         $data = $request->validated();
@@ -131,17 +145,22 @@ class ProposalController extends Controller
         $proposal = $workspace->proposals()->create([
             'client_id' => $data['client_id'],
             'title' => $data['title'],
-            'status' => $data['status'],
+            'status' => 'draft',
             'intro_message' => $data['intro_message'] ?? null,
             'valid_until' => $data['valid_until'] ?? null,
             'discount' => $data['discount'] ?? 0,
+            'currency' => $data['currency'],
+            'language' => $data['language'],
+            'tax_rate' => $data['tax_rate'] ?? 0,
             'subtotal' => 0,
             'total' => 0,
             'notes' => $data['notes'] ?? null,
             'public_token' => (string) Str::uuid(),
         ]);
 
-        $this->recalculateProposalTotals($proposal);
+        if ($template = $request->templateContent()) {
+            $content->fill($proposal, $template);
+        }
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -176,10 +195,12 @@ class ProposalController extends Controller
         $workspace = auth()->user()->workspace;
 
         $clients = $workspace->clients()
+            ->withTrashed()
+            ->where(fn ($query) => $query->whereNull('deleted_at')->orWhere('id', $proposal->client_id))
             ->orderBy('name')
             ->get();
 
-        return view('proposals.edit', compact('proposal', 'clients'));
+        return view('proposals.edit', compact('workspace', 'proposal', 'clients'));
     }
 
     public function update(UpdateProposalRequest $request, Proposal $proposal): RedirectResponse
@@ -188,17 +209,17 @@ class ProposalController extends Controller
 
         $data = $request->validated();
 
-        $proposal->update([
+        $this->changeProposal($proposal, fn (Proposal $current) => $current->update([
             'client_id' => $data['client_id'],
             'title' => $data['title'],
-            'status' => $data['status'],
             'intro_message' => $data['intro_message'] ?? null,
             'valid_until' => $data['valid_until'] ?? null,
             'discount' => $data['discount'] ?? 0,
+            'currency' => $data['currency'],
+            'language' => $data['language'],
+            'tax_rate' => $data['tax_rate'] ?? 0,
             'notes' => $data['notes'] ?? null,
-        ]);
-
-        $this->recalculateProposalTotals($proposal);
+        ]));
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -220,7 +241,48 @@ class ProposalController extends Controller
 
         return redirect()
             ->route('proposals.index')
-            ->with('success', 'Proposal deleted successfully.');
+            ->with('success', 'Proposal archived. You can restore it from the Archived view.');
+    }
+
+    public function duplicate(Proposal $proposal, ProposalContent $content): RedirectResponse
+    {
+        $this->authorizeProposal($proposal);
+
+        $copy = DB::transaction(function () use ($proposal, $content) {
+            $copy = $proposal->workspace->proposals()->create([
+                ...$proposal->only(['client_id', 'intro_message', 'currency', 'language', 'tax_rate', 'discount', 'notes']),
+                'title' => Str::limit($proposal->title, 245, '').' (copy)',
+                'status' => 'draft',
+                'valid_until' => today()->addDays($proposal->workspace->default_validity_days),
+                'public_token' => (string) Str::uuid(),
+            ]);
+
+            $content->fill($copy, $content->extract($proposal));
+
+            return $copy;
+        });
+
+        app(ProposalActivityService::class)->log(
+            $copy,
+            'proposal_created',
+            'Proposal created',
+            'Copied from: '.$proposal->title
+        );
+
+        return redirect()
+            ->route('proposals.edit', $copy)
+            ->with('success', 'This is a copy. Check the title, the client and the date.');
+    }
+
+    public function restore(Proposal $proposal): RedirectResponse
+    {
+        $this->authorizeProposal($proposal);
+
+        $proposal->restore();
+
+        return redirect()
+            ->route('proposals.show', $proposal)
+            ->with('success', 'Proposal restored.');
     }
 
     public function preview(Proposal $proposal): View
@@ -234,10 +296,12 @@ class ProposalController extends Controller
             'workspace',
         ]);
 
-        return view('proposals.preview', compact('proposal'));
+        app()->setLocale($proposal->language);
+
+        return view('proposals.public', ['proposal' => $proposal, 'isOwner' => true, 'isPreview' => true]);
     }
 
-    public function publicShow(string $token): View|Response
+    public function publicShow(Request $request, string $token): View|Response
     {
         $proposal = Proposal::with([
             'client',
@@ -247,25 +311,53 @@ class ProposalController extends Controller
         ])->where('public_token', $token)->firstOrFail();
 
         $isOwner = $this->isOwnedByCurrentUser($proposal);
+        app()->setLocale($proposal->language);
 
         if ($proposal->status === 'draft' && ! $isOwner) {
             return response()->view('proposals.unavailable', status: 404);
         }
 
-        if ($proposal->status === 'sent' && ! $isOwner) {
-            $proposal->update([
-                'status' => 'viewed',
-            ]);
-
-            app(ProposalActivityService::class)->log(
-                $proposal,
-                'proposal_viewed',
-                'Proposal viewed',
-                'The public proposal link was opened by the client.'
-            );
+        if (! $isOwner && ! $this->isAutomatedVisit($request)) {
+            $this->recordFirstView($proposal);
         }
 
-        return view('proposals.public', compact('proposal', 'isOwner'));
+        return view('proposals.public', ['proposal' => $proposal, 'isOwner' => $isOwner, 'isPreview' => false]);
+    }
+
+    /**
+     * The status changes in one query, so two visits at the same moment
+     * are still recorded and announced once.
+     */
+    protected function recordFirstView(Proposal $proposal): void
+    {
+        $isFirstView = Proposal::whereKey($proposal->id)->where('status', 'sent')->update(['status' => 'viewed']) === 1;
+
+        if (! $isFirstView) {
+            return;
+        }
+
+        $proposal->status = 'viewed';
+        $proposal->syncOriginal();
+
+        app(ProposalActivityService::class)->log(
+            $proposal,
+            'proposal_viewed',
+            'Proposal viewed',
+            'The public proposal link was opened by the client.'
+        );
+
+        $proposal->workspace->owner->notify(new ProposalViewed($proposal));
+    }
+
+    /**
+     * Chat and mail apps open links on their own to build a preview.
+     */
+    protected function isAutomatedVisit(Request $request): bool
+    {
+        return $request->isMethod('HEAD')
+            || $request->headers->has('Purpose')
+            || str_contains((string) $request->header('Sec-Purpose'), 'prefetch')
+            || preg_match('/bot|crawl|spider|preview|whatsapp|facebookexternalhit|curl|wget|python/i', (string) $request->userAgent()) === 1;
     }
 
     public function regenerateToken(Proposal $proposal): RedirectResponse
@@ -304,15 +396,22 @@ class ProposalController extends Controller
      */
     protected function recordClientDecision(Request $request, string $token, string $decision): RedirectResponse
     {
-        [$key, $message] = DB::transaction(function () use ($request, $token, $decision) {
+        app()->setLocale(Proposal::where('public_token', $token)->firstOrFail()->language);
+
+        $answer = $request->validate([
+            'name' => [$decision === 'accepted' ? 'required' : 'nullable', 'string', 'max:120'],
+            'reason' => ['nullable', 'string', 'max:2000'],
+        ], ['required' => __('client.name_required'), 'max' => __('client.too_long')]);
+
+        [$key, $message] = DB::transaction(function () use ($request, $token, $decision, $answer) {
             $proposal = Proposal::where('public_token', $token)->lockForUpdate()->firstOrFail();
 
             $problem = match (true) {
                 $this->isOwnedByCurrentUser($proposal) => 'This is how your client sees the proposal. Only the client can answer it from this page.',
                 $proposal->status === 'draft' => abort(404),
-                $proposal->isFinalized() => 'This proposal has already been finalized.',
-                $proposal->isExpired() => 'This proposal has expired. Please ask for an updated version.',
-                ! hash_equals($proposal->contentFingerprint(), (string) $request->input('version')) => 'This proposal was updated after you opened it. Please review the latest version before you decide.',
+                $proposal->isFinalized() => __('client.already_final'),
+                $proposal->isExpired() => __('client.expired_short'),
+                ! hash_equals($proposal->contentFingerprint(), (string) $request->input('version')) => __('client.changed'),
                 default => null,
             };
 
@@ -320,18 +419,26 @@ class ProposalController extends Controller
                 return ['public_notice', $problem];
             }
 
-            $proposal->update(['status' => $decision]);
+            $proposal->update([
+                'status' => $decision,
+                'decided_at' => now(),
+                'decided_by_name' => $answer['name'] ?? null,
+                'decision_note' => $answer['reason'] ?? null,
+            ]);
 
             app(ProposalActivityService::class)->log(
                 $proposal,
                 'proposal_'.$decision,
                 'Proposal '.$decision,
-                'The client '.$decision.' this proposal from the public page.'
+                ($proposal->decided_by_name ?: 'The client').' '.$decision.' this proposal from the public page.'
+                    .($proposal->decision_note ? ' Reason: '.$proposal->decision_note : ''),
+                ['total' => $proposal->total, 'currency' => $proposal->currency, 'version' => $proposal->contentFingerprint()]
             );
 
+            $proposal->workspace->owner->notify(new ProposalAnswered($proposal, $decision));
+
             return ['public_success', $decision === 'accepted'
-                ? 'Proposal accepted successfully.'
-                : 'Proposal decision recorded successfully.'];
+                ? __('client.thanks_accepted') : __('client.thanks_rejected')];
         });
 
         return redirect()
@@ -342,6 +449,38 @@ class ProposalController extends Controller
     protected function isOwnedByCurrentUser(Proposal $proposal): bool
     {
         return auth()->check() && auth()->user()->workspace?->id === $proposal->workspace_id;
+    }
+
+    /**
+     * For answers that arrive by phone, chat or in a meeting.
+     */
+    public function recordDecision(Request $request, Proposal $proposal): RedirectResponse
+    {
+        $this->authorizeEditableProposal($proposal);
+
+        $decision = $request->validate(['decision' => ['required', 'in:accepted,rejected']])['decision'];
+
+        $recorded = Proposal::whereKey($proposal->id)->awaitingAnswer()->update([
+            'status' => $decision,
+            'decided_at' => now(),
+        ]) === 1;
+
+        if (! $recorded) {
+            return redirect()
+                ->route('proposals.show', $proposal)
+                ->with('error', 'Only a sent proposal without an answer can be marked as '.$decision.'.');
+        }
+
+        app(ProposalActivityService::class)->log(
+            $proposal,
+            'proposal_'.$decision,
+            'Proposal '.$decision,
+            'The owner recorded that the client '.$decision.' this proposal outside of the public page.'
+        );
+
+        return redirect()
+            ->route('proposals.show', $proposal)
+            ->with('success', 'Proposal marked as '.$decision.'.');
     }
 
     public function reopen(Proposal $proposal): RedirectResponse
@@ -356,7 +495,12 @@ class ProposalController extends Controller
 
         $previousStatus = $proposal->status;
 
-        $proposal->update(['status' => 'draft']);
+        $proposal->update([
+            'status' => 'draft',
+            'decided_at' => null,
+            'decided_by_name' => null,
+            'decision_note' => null,
+        ]);
 
         app(ProposalActivityService::class)->log(
             $proposal,
@@ -370,42 +514,11 @@ class ProposalController extends Controller
             ->with('success', 'Proposal reopened as a draft. Send it again when it is ready.');
     }
 
-    protected function recalculateProposalTotals(Proposal $proposal): void
-    {
-        $proposal->refresh();
-
-        $subtotal = (float) $proposal->items()->sum('total');
-        $discount = (float) $proposal->discount;
-        $total = max($subtotal - $discount, 0);
-
-        $proposal->update([
-            'subtotal' => $subtotal,
-            'total' => $total,
-        ]);
-    }
-
     public function send(Proposal $proposal): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeSending($proposal);
 
-        if (in_array($proposal->status, ['accepted', 'rejected'], true)) {
-            return redirect()
-                ->route('proposals.show', $proposal)
-                ->with('error', 'Finalized proposals cannot be sent again.');
-        }
-
-        if (! $proposal->public_token) {
-            $proposal->update([
-                'public_token' => (string) Str::uuid(),
-            ]);
-        }
-
-        $proposal->update([
-            'status' => 'sent',
-            'sent_at' => now(),
-        ]);
-
-        app(ProposalActivityService::class)->log(
+        $this->markAsSent(
             $proposal,
             'proposal_sent',
             'Proposal sent',
@@ -414,94 +527,119 @@ class ProposalController extends Controller
 
         return redirect()
             ->route('proposals.show', $proposal)
-            ->with('success', 'Proposal sent successfully.');
+            ->with('success', 'Proposal marked as sent. Your client can open the public link now.');
     }
 
     public function sendScreen(Proposal $proposal): View
     {
         $this->authorizeProposal($proposal);
 
-        if (! $proposal->public_token) {
-            $proposal->update([
-                'public_token' => (string) Str::uuid(),
-            ]);
+        $message = new ProposalMessage($proposal);
+        $recipientEmail = old('recipient_email', $message->recipient());
+        $subject = old('subject', $message->subject());
+        $body = old('message', $message->body());
+
+        return view('proposals.send', [
+            'proposal' => $proposal,
+            'recipientEmail' => $recipientEmail,
+            'subject' => $subject,
+            'message' => $body,
+            'gmailComposeUrl' => ProposalMessage::gmailUrl($recipientEmail, $subject, $body),
+            'problems' => $proposal->isFinalized() ? [] : $proposal->sendingProblems(),
+            'mailIsConfigured' => ! in_array(config('mail.default'), ['log', 'array'], true),
+        ]);
+    }
+
+    public function sendEmail(Request $request, Proposal $proposal): RedirectResponse
+    {
+        $this->authorizeSending($proposal);
+
+        $validated = $this->validateMessage($request);
+
+        try {
+            Mail::to($validated['recipient_email'])->send(
+                new ProposalMail($proposal, $validated['subject'], $validated['message'])
+            );
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            return redirect()
+                ->route('proposals.send-screen', $proposal)
+                ->withInput()
+                ->with('error', 'The email could not be sent, so the proposal was not marked as sent. Please try again or use Gmail.');
         }
 
-        $proposal->load('client');
-
-        $recipientEmail = old('recipient_email', $proposal->client?->email ?? '');
-        $subject = old('subject', 'Proposal: '.$proposal->title);
-
-        $message = old(
-            'message',
-            "Hi {$proposal->client?->name},\n\n".
-                "I hope you're doing well.\n\n".
-                "Please review your proposal using the secure link below:\n\n".
-                route('proposals.public', $proposal->public_token)."\n\n".
-                "If you have any questions, feel free to reply and I’ll be happy to help.\n\n".
-                "Best regards,\n".
-                auth()->user()->name
+        $this->markAsSent(
+            $proposal,
+            'proposal_sent',
+            'Proposal sent by email',
+            'The proposal was emailed to '.$validated['recipient_email'].'.'
         );
 
-        $gmailComposeUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to='
-            .urlencode($recipientEmail)
-            .'&su='.urlencode($subject)
-            .'&body='.urlencode($message);
-
-        return view('proposals.send', compact(
-            'proposal',
-            'recipientEmail',
-            'subject',
-            'message',
-            'gmailComposeUrl'
-        ));
+        return redirect()
+            ->route('proposals.show', $proposal)
+            ->with('success', 'Proposal sent to '.$validated['recipient_email'].'.');
     }
 
     public function prepareEmailDraft(Request $request, Proposal $proposal): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeSending($proposal);
 
-        $validated = $request->validate([
-            'recipient_email' => ['required', 'email', 'max:255'],
-            'subject' => ['required', 'string', 'max:255'],
-            'message' => ['required', 'string'],
-        ]);
+        $validated = $this->validateMessage($request);
 
-        $gmailComposeUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to='
-            .urlencode($validated['recipient_email'])
-            .'&su='.urlencode($validated['subject'])
-            .'&body='.urlencode($validated['message']);
-
-        if (! $proposal->public_token) {
-            $proposal->update([
-                'public_token' => (string) Str::uuid(),
-            ]);
-        }
-
-        if (! in_array($proposal->status, ['accepted', 'rejected'], true)) {
-            $proposal->update([
-                'status' => 'sent',
-                'sent_at' => now(),
-            ]);
-        }
-
-        app(ProposalActivityService::class)->log(
+        $this->markAsSent(
             $proposal,
             'proposal_email_draft_prepared',
             'Proposal email draft prepared',
             'A proposal email draft was prepared for the client: '.$validated['recipient_email']
         );
 
-        session()->flash('email_draft', [
-            'recipient_email' => $validated['recipient_email'],
-            'subject' => $validated['subject'],
-            'message' => $validated['message'],
-            'gmail_compose_url' => $gmailComposeUrl,
-        ]);
-
         return redirect()
             ->route('proposals.send-screen', $proposal)
-            ->with('success', 'Email draft prepared successfully.');
+            ->with('success', 'Email draft prepared successfully.')
+            ->with('email_draft', [
+                ...$validated,
+                'gmail_compose_url' => ProposalMessage::gmailUrl(
+                    $validated['recipient_email'], $validated['subject'], $validated['message']
+                ),
+            ]);
+    }
+
+    /**
+     * @return array{recipient_email: string, subject: string, message: string}
+     */
+    protected function validateMessage(Request $request): array
+    {
+        return $request->validate([
+            'recipient_email' => ['required', 'email', 'max:255'],
+            'subject' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string', 'max:10000'],
+        ]);
+    }
+
+    protected function authorizeSending(Proposal $proposal): void
+    {
+        $this->authorizeEditableProposal($proposal);
+
+        if ($problems = $proposal->sendingProblems()) {
+            throw new HttpResponseException(
+                back(fallback: route('proposals.show', $proposal))
+                    ->withInput()
+                    ->with('error', 'This proposal is not ready to be sent. '.implode(' ', $problems))
+            );
+        }
+    }
+
+    /**
+     * Skips proposals the client answered in the meantime.
+     */
+    protected function markAsSent(Proposal $proposal, string $type, string $label, string $description): void
+    {
+        Proposal::whereKey($proposal->id)
+            ->whereNotIn('status', ['accepted', 'rejected'])
+            ->update(['status' => 'sent', 'sent_at' => now()]);
+
+        app(ProposalActivityService::class)->log($proposal, $type, $label, $description);
     }
 
     protected function buildProposalPdf(Proposal $proposal)
@@ -513,12 +651,13 @@ class ProposalController extends Controller
             'workspace',
         ]);
 
-        $pdf = app('dompdf.wrapper');
+        // Embed only the characters in use: about 1 MB smaller per document.
+        $pdf = app('dompdf.wrapper')->setOption('enable_font_subsetting', true);
 
-        return $pdf->loadView('proposals.pdf', [
+        return $proposal->inClientLanguage(fn () => $pdf->loadView('proposals.pdf', [
             'proposal' => $proposal,
             'pdfText' => new PdfText($pdf->getDomPDF()->getFontMetrics()),
-        ])->setPaper('a4', 'portrait');
+        ]))->setPaper('a4', 'portrait');
     }
 
     protected function pdfFilename(Proposal $proposal): string
@@ -550,40 +689,20 @@ class ProposalController extends Controller
     {
         $this->authorizeProposal($proposal);
 
-        if (! $proposal->public_token) {
-            $proposal->update([
-                'public_token' => (string) Str::uuid(),
-            ]);
-        }
-
         $proposal->load([
             'client',
             'activities',
         ]);
 
-        $recipientEmail = $proposal->client?->email ?? '';
-        $subject = 'Proposal: '.$proposal->title;
+        $message = new ProposalMessage($proposal);
 
-        $message = "Hi {$proposal->client?->name},\n\n"
-            ."I hope you're doing well.\n\n"
-            ."You can review the proposal using the secure link below:\n\n"
-            .route('proposals.public', $proposal->public_token)."\n\n"
-            ."You can also review the PDF version if needed from the delivery center.\n\n"
-            ."Best regards,\n"
-            .auth()->user()->name;
-
-        $gmailComposeUrl = 'https://mail.google.com/mail/?view=cm&fs=1&to='
-            .urlencode($recipientEmail)
-            .'&su='.urlencode($subject)
-            .'&body='.urlencode($message);
-
-        return view('proposals.delivery-center', compact(
-            'proposal',
-            'recipientEmail',
-            'subject',
-            'message',
-            'gmailComposeUrl'
-        ));
+        return view('proposals.delivery-center', [
+            'proposal' => $proposal,
+            'recipientEmail' => $message->recipient(),
+            'subject' => $message->subject(),
+            'message' => $message->body(),
+            'gmailComposeUrl' => ProposalMessage::gmailUrl($message->recipient(), $message->subject(), $message->body()),
+        ]);
     }
 
     public function markPreparedForDelivery(Proposal $proposal): RedirectResponse
@@ -608,6 +727,8 @@ class ProposalController extends Controller
 
         $proposal->update([
             'followed_up_at' => now(),
+            'follow_up_remind_at' => null,
+            'follow_up_reminded_at' => null,
         ]);
 
         app(ProposalActivityService::class)->log(
@@ -634,6 +755,7 @@ class ProposalController extends Controller
 
         $proposal->update([
             'follow_up_remind_at' => $remindAt,
+            'follow_up_reminded_at' => null,
         ]);
 
         app(ProposalActivityService::class)->log(
@@ -653,7 +775,7 @@ class ProposalController extends Controller
         $this->authorizeProposal($proposal);
 
         $validated = $request->validate([
-            'follow_up_note' => ['nullable', 'string'],
+            'follow_up_note' => ['nullable', 'string', 'max:10000'],
         ]);
 
         $proposal->update([

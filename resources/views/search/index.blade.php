@@ -88,7 +88,7 @@
                                             </p>
 
                                             <p class="mt-2 text-sm font-semibold text-slate-900">
-                                                ${{ number_format((float) $proposal->total, 2) }}
+                                                {{ $proposal->money($proposal->total) }}
                                             </p>
                                         </div>
 

@@ -20,9 +20,18 @@ class ProposalItem extends Model
     protected function casts(): array
     {
         return [
+            'quantity' => 'decimal:2',
             'unit_price' => 'decimal:2',
             'total' => 'decimal:2',
         ];
+    }
+
+    /**
+     * 2 instead of 2.00, but 1.5 stays 1.5.
+     */
+    public function displayQuantity(): string
+    {
+        return rtrim(rtrim(number_format((float) $this->quantity, 2), '0'), '.');
     }
 
     public function proposal(): BelongsTo

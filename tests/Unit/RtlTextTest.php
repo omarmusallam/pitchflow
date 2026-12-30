@@ -58,9 +58,20 @@ class RtlTextTest extends TestCase
             'latin name with number' => ['אב Laravel 12 גד', 'דג Laravel 12 בא'],
             'brackets' => ['אב (גד)', '(דג) בא'],
             'brackets around latin' => ['אב (API) גד', 'דג (API) בא'],
+            'brackets after latin' => ['אב Laravel (12)', 'Laravel (12) בא'],
             'final punctuation' => ['אב גד.', '.דג בא'],
             'latin sentence with a foreign word' => ['Hello אבג world', 'Hello גבא world'],
         ];
+    }
+
+    public function test_numbers_after_arabic_letters_are_read_from_right_to_left(): void
+    {
+        $words = fn (string $text) => RtlText::lines($text, 1000, fn () => 1.0)[0]['text'];
+
+        $this->assertStringStartsWith('4-2 ', $words('من 2-4'));
+        $this->assertStringStartsWith('%50 ', $words('نسبة 50%'));
+        $this->assertStringStartsWith('1,500.75 ', $words('قيمة 1,500.75'));
+        $this->assertStringStartsWith('15/01/2027 ', $words('تاريخ 15/01/2027'));
     }
 
     public function test_long_text_breaks_between_words_in_reading_order(): void

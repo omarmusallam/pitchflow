@@ -226,6 +226,8 @@ class RtlText
             }
         }
 
+        $types = self::resolveBrackets($clusters, $types, $base);
+
         // Spaces and punctuation follow their surroundings when both sides agree.
         for ($i = 0; $i < $count; $i++) {
             if ($types[$i] !== self::NEUTRAL) {
@@ -254,6 +256,61 @@ class RtlText
         }, $types);
     }
 
+    /**
+     * Both brackets of a pair get the same direction, so that "Laravel (12)"
+     * stays together inside Arabic text.
+     *
+     * @param  list<string>  $clusters
+     * @param  list<string>  $types
+     * @return list<string>
+     */
+    private static function resolveBrackets(array $clusters, array $types, string $base): array
+    {
+        $closing = ['(' => ')', '[' => ']', '{' => '}'];
+        $open = [];
+        $pairs = [];
+
+        foreach ($clusters as $i => $cluster) {
+            if ($types[$i] !== self::NEUTRAL) {
+                continue;
+            }
+
+            if (isset($closing[$cluster])) {
+                $open[] = [$i, $closing[$cluster]];
+            } elseif (in_array($cluster, $closing, true)) {
+                for ($j = count($open) - 1; $j >= 0; $j--) {
+                    if ($open[$j][1] === $cluster) {
+                        $pairs[$open[$j][0]] = $i;
+                        array_splice($open, $j);
+
+                        break;
+                    }
+                }
+            }
+        }
+
+        ksort($pairs);
+
+        foreach ($pairs as $start => $end) {
+            $inside = array_diff(array_slice($types, $start + 1, $end - $start - 1), [self::NEUTRAL]);
+
+            if ($inside === []) {
+                continue;
+            }
+
+            $direction = $base;
+
+            if (! in_array($base, array_map(self::side(...), $inside), true)) {
+                $before = array_diff(array_slice($types, 0, $start), [self::NEUTRAL]);
+                $direction = $before === [] ? $base : self::side(end($before));
+            }
+
+            $types[$start] = $types[$end] = $direction;
+        }
+
+        return $types;
+    }
+
     private static function side(string $type): string
     {
         return $type === self::LTR ? self::LTR : self::RTL;
@@ -272,20 +329,32 @@ class RtlText
             default => self::NEUTRAL,
         }, $clusters);
 
-        // Separators inside a number, such as 1,500.00 or 12/05/2027 or 2026-2027.
+        // Numbers after an Arabic letter follow stricter rules than others:
+        // "2-4" and "50%" are then read from right to left, part by part.
+        $afterArabic = [];
+        $arabic = false;
+        foreach ($clusters as $i => $cluster) {
+            if ($types[$i] === self::RTL || $types[$i] === self::LTR) {
+                $arabic = preg_match('/^[\p{Arabic}ـ]/u', $cluster) === 1;
+            }
+            $afterArabic[$i] = $arabic;
+        }
+
+        // Separators inside a number, such as 1,500.00 or 12/05/2027.
         for ($i = 1; $i < count($types) - 1; $i++) {
             if ($types[$i] === self::NEUTRAL
                 && $types[$i - 1] === self::NUMBER
                 && $types[$i + 1] === self::NUMBER
-                && preg_match('/^[.,:\/٫٬-]/u', $clusters[$i]) === 1) {
+                && preg_match($afterArabic[$i] ? '/^[.,:\/٫٬]/u' : '/^[.,:\/٫٬+-]/u', $clusters[$i]) === 1) {
                 $types[$i] = self::NUMBER;
             }
         }
 
-        // Signs attached to a number, such as $500, 50% or +970.
+        // Signs attached to a number, such as $500 or 50%.
         foreach ($clusters as $i => $cluster) {
             if ($types[$i] === self::NEUTRAL
-                && preg_match('/^[\p{Sc}%٪#°+]/u', $cluster) === 1
+                && ! $afterArabic[$i]
+                && preg_match('/^[\p{Sc}%٪#°]/u', $cluster) === 1
                 && (($types[$i - 1] ?? null) === self::NUMBER || ($types[$i + 1] ?? null) === self::NUMBER)) {
                 $types[$i] = self::NUMBER;
             }

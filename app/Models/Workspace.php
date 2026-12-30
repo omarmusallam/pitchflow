@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Workspace extends Model
 {
@@ -25,6 +26,9 @@ class Workspace extends Model
         'email_signature',
         'proposal_footer',
         'default_validity_days',
+        'default_currency',
+        'default_language',
+        'default_tax_rate',
         'show_branding_on_public_pages',
         'show_branding_on_pdf',
     ];
@@ -33,6 +37,7 @@ class Workspace extends Model
         'show_branding_on_public_pages' => 'boolean',
         'show_branding_on_pdf' => 'boolean',
         'default_validity_days' => 'integer',
+        'default_tax_rate' => 'decimal:2',
     ];
 
     public const DEFAULT_PRIMARY_COLOR = '#4F46E5';
@@ -59,6 +64,25 @@ class Workspace extends Model
         ];
     }
 
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null;
+    }
+
+    /**
+     * The image itself, for documents that cannot load files from the web.
+     */
+    public function logoDataUri(): ?string
+    {
+        $disk = Storage::disk('public');
+
+        if (! $this->logo_path || ! $disk->exists($this->logo_path)) {
+            return null;
+        }
+
+        return 'data:'.$disk->mimeType($this->logo_path).';base64,'.base64_encode($disk->get($this->logo_path));
+    }
+
     /**
      * @return list<string>
      */
@@ -80,6 +104,11 @@ class Workspace extends Model
     public function clients(): HasMany
     {
         return $this->hasMany(Client::class);
+    }
+
+    public function templates(): HasMany
+    {
+        return $this->hasMany(ProposalTemplate::class);
     }
 
     public function proposals(): HasMany
