@@ -17,10 +17,12 @@
                     Open Public Link
                 </a>
 
-                <a href="{{ $gmailComposeUrl }}" target="_blank"
-                    class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition">
-                    Open in Gmail
-                </a>
+                @unless ($proposal->status === 'draft')
+                    <a href="{{ $gmailComposeUrl }}" target="_blank"
+                        class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition">
+                        Open in Gmail
+                    </a>
+                @endunless
 
                 <a href="{{ route('proposals.show', $proposal) }}"
                     class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
@@ -29,6 +31,8 @@
             </div>
         </div>
     </x-slot>
+
+    @include('proposals._draft-link-notice')
 
     @if (session('success'))
         <div

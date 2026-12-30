@@ -331,10 +331,12 @@
                                                     View
                                                 </a>
 
-                                                <a href="{{ route('proposals.edit', $proposal) }}"
-                                                    class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
-                                                    Edit
-                                                </a>
+                                                @unless ($proposal->isFinalized())
+                                                    <a href="{{ route('proposals.edit', $proposal) }}"
+                                                        class="inline-flex items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition">
+                                                        Edit
+                                                    </a>
+                                                @endunless
 
                                                 <a href="{{ route('proposals.delivery-center', $proposal) }}"
                                                     class="inline-flex items-center rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition">

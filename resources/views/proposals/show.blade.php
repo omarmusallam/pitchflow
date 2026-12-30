@@ -3,7 +3,7 @@
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
                 <p class="text-sm font-medium text-slate-500">Proposal details</p>
-                <h2 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                <h2 dir="auto" class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
                     {{ $proposal->title }}
                 </h2>
                 <p class="mt-2 text-sm text-slate-500">
@@ -38,7 +38,7 @@
                     </button>
                 </form>
 
-                @if (!in_array($proposal->status, ['accepted', 'rejected']))
+                @if (! $proposal->isFinalized())
                     <form action="{{ route('proposals.send', $proposal) }}" method="POST"
                         onsubmit="return confirm('Mark this proposal as sent?')">
                         @csrf
@@ -55,10 +55,22 @@
                     Email Draft
                 </a>
 
-                <a href="{{ route('proposals.edit', $proposal) }}"
-                    class="inline-flex items-center rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
-                    Edit Proposal
-                </a>
+                @if ($proposal->isFinalized())
+                    <form action="{{ route('proposals.reopen', $proposal) }}" method="POST"
+                        onsubmit="return confirm('Reopen this proposal? It becomes a draft and the client has to answer it again.')">
+                        @csrf
+
+                        <button type="submit"
+                            class="inline-flex items-center rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-700 shadow-sm hover:bg-amber-100 transition">
+                            Reopen Proposal
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('proposals.edit', $proposal) }}"
+                        class="inline-flex items-center rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                        Edit Proposal
+                    </a>
+                @endif
 
                 <a href="{{ route('proposals.pdf.view', $proposal) }}" target="_blank"
                     class="inline-flex items-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition">
@@ -89,6 +101,20 @@
             {{ session('success') }}
         </div>
     @endif
+
+    @if (session('error'))
+        <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($proposal->isFinalized())
+        <div class="mb-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
+            This proposal is {{ $proposal->status }}, so its content and prices are locked. Reopen it to make changes.
+        </div>
+    @endif
+
+    @include('proposals._draft-link-notice')
 
     @if ($errors->any())
         <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
@@ -134,16 +160,12 @@
 
                 <div class="mt-8">
                     <p class="text-sm font-medium text-slate-500">Intro Message</p>
-                    <p class="mt-3 whitespace-pre-line leading-7 text-slate-700">
-                        {{ $proposal->intro_message ?: 'No intro message yet.' }}
-                    </p>
+                    <p dir="auto" class="mt-3 whitespace-pre-line leading-7 text-slate-700">{{ $proposal->intro_message ?: 'No intro message yet.' }}</p>
                 </div>
 
                 <div class="mt-8">
                     <p class="text-sm font-medium text-slate-500">Internal Notes</p>
-                    <p class="mt-3 whitespace-pre-line leading-7 text-slate-700">
-                        {{ $proposal->notes ?: 'No internal notes yet.' }}
-                    </p>
+                    <p dir="auto" class="mt-3 whitespace-pre-line leading-7 text-slate-700">{{ $proposal->notes ?: 'No internal notes yet.' }}</p>
                 </div>
             </div>
 
@@ -246,10 +268,12 @@
                         <h3 class="mt-1 text-xl font-bold text-slate-900">Structured Content</h3>
                     </div>
 
-                    <a href="{{ route('proposals.sections.create', $proposal) }}"
-                        class="inline-flex items-center rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
-                        Add Section
-                    </a>
+                    @unless ($proposal->isFinalized())
+                        <a href="{{ route('proposals.sections.create', $proposal) }}"
+                            class="inline-flex items-center rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                            Add Section
+                        </a>
+                    @endunless
                 </div>
 
                 @if ($proposal->sections->count())
@@ -261,34 +285,34 @@
                                         <p class="text-xs uppercase tracking-wide text-slate-400">
                                             {{ $section->type ?: 'custom' }}
                                         </p>
-                                        <h4 class="mt-1 text-lg font-semibold text-slate-900">
+                                        <h4 dir="auto" class="mt-1 text-lg font-semibold text-slate-900">
                                             {{ $section->title }}
                                         </h4>
                                     </div>
 
                                     <div class="flex items-center gap-2">
-                                        <a href="{{ route('proposals.sections.edit', [$proposal, $section]) }}"
-                                            class="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
-                                            Edit
-                                        </a>
+                                        @unless ($proposal->isFinalized())
+                                            <a href="{{ route('proposals.sections.edit', [$proposal, $section]) }}"
+                                                class="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                                                Edit
+                                            </a>
 
-                                        <form
-                                            action="{{ route('proposals.sections.destroy', [$proposal, $section]) }}"
-                                            method="POST" onsubmit="return confirm('Delete this section?')">
-                                            @csrf
-                                            @method('DELETE')
+                                            <form
+                                                action="{{ route('proposals.sections.destroy', [$proposal, $section]) }}"
+                                                method="POST" onsubmit="return confirm('Delete this section?')">
+                                                @csrf
+                                                @method('DELETE')
 
-                                            <button type="submit"
-                                                class="inline-flex items-center rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition">
-                                                Delete
-                                            </button>
-                                        </form>
+                                                <button type="submit"
+                                                    class="inline-flex items-center rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        @endunless
                                     </div>
                                 </div>
 
-                                <div class="mt-4 whitespace-pre-line leading-7 text-slate-700">
-                                    {{ $section->content ?: 'No content yet.' }}
-                                </div>
+                                <div dir="auto" class="mt-4 whitespace-pre-line leading-7 text-slate-700">{{ $section->content ?: 'No content yet.' }}</div>
                             </div>
                         @endforeach
                     </div>
@@ -310,10 +334,12 @@
                         <h3 class="mt-1 text-xl font-bold text-slate-900">Quoted Services</h3>
                     </div>
 
-                    <a href="{{ route('proposals.items.create', $proposal) }}"
-                        class="inline-flex items-center rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
-                        Add Item
-                    </a>
+                    @unless ($proposal->isFinalized())
+                        <a href="{{ route('proposals.items.create', $proposal) }}"
+                            class="inline-flex items-center rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                            Add Item
+                        </a>
+                    @endunless
                 </div>
 
                 @if ($proposal->items->count())
@@ -349,8 +375,8 @@
                                     <tr>
                                         <td class="px-5 py-4">
                                             <div>
-                                                <p class="font-semibold text-slate-900">{{ $item->name }}</p>
-                                                <p class="mt-1 text-sm text-slate-500">
+                                                <p dir="auto" class="font-semibold text-slate-900">{{ $item->name }}</p>
+                                                <p dir="auto" class="mt-1 text-sm text-slate-500">
                                                     {{ $item->description ?: '—' }}
                                                 </p>
                                             </div>
@@ -366,22 +392,24 @@
                                         </td>
                                         <td class="px-5 py-4">
                                             <div class="flex items-center justify-end gap-2">
-                                                <a href="{{ route('proposals.items.edit', [$proposal, $item]) }}"
-                                                    class="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
-                                                    Edit
-                                                </a>
+                                                @unless ($proposal->isFinalized())
+                                                    <a href="{{ route('proposals.items.edit', [$proposal, $item]) }}"
+                                                        class="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                                                        Edit
+                                                    </a>
 
-                                                <form
-                                                    action="{{ route('proposals.items.destroy', [$proposal, $item]) }}"
-                                                    method="POST" onsubmit="return confirm('Delete this item?')">
-                                                    @csrf
-                                                    @method('DELETE')
+                                                    <form
+                                                        action="{{ route('proposals.items.destroy', [$proposal, $item]) }}"
+                                                        method="POST" onsubmit="return confirm('Delete this item?')">
+                                                        @csrf
+                                                        @method('DELETE')
 
-                                                    <button type="submit"
-                                                        class="inline-flex items-center rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition">
-                                                        Delete
-                                                    </button>
-                                                </form>
+                                                        <button type="submit"
+                                                            class="inline-flex items-center rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition">
+                                                            Delete
+                                                        </button>
+                                                    </form>
+                                                @endunless
                                             </div>
                                         </td>
                                     </tr>

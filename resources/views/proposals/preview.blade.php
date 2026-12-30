@@ -1,3 +1,10 @@
+@php
+    $workspace = $proposal->workspace;
+    $showBranding = $workspace->show_branding_on_public_pages;
+    $colors = $showBranding
+        ? $workspace->brandColors()
+        : ['primary' => \App\Models\Workspace::DEFAULT_PRIMARY_COLOR, 'accent' => \App\Models\Workspace::DEFAULT_ACCENT_COLOR];
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -24,27 +31,34 @@
             </div>
 
             <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
+                <div class="h-2"
+                    style="background: linear-gradient(90deg, {{ $colors['primary'] }}, {{ $colors['accent'] }})"></div>
+
                 <div
                     class="border-b border-slate-200 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-8 py-10 text-white sm:px-12">
                     <div class="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                         <div class="max-w-3xl">
+                            @if ($showBranding)
+                                <div class="mb-6">
+                                    @include('proposals._brand-header')
+                                </div>
+                            @endif
+
                             <p class="text-sm font-semibold uppercase tracking-[0.24em] text-indigo-300">
-                                PitchFlow Proposal
+                                Proposal
                             </p>
 
-                            <h1 class="mt-4 text-4xl font-bold tracking-tight">
+                            <h1 dir="auto" class="mt-4 text-4xl font-bold tracking-tight">
                                 {{ $proposal->title }}
                             </h1>
 
-                            <p class="mt-4 max-w-2xl text-base leading-7 text-slate-300">
-                                {{ $proposal->intro_message ?: 'A professional proposal prepared for your review.' }}
-                            </p>
+                            <p dir="auto" class="mt-4 max-w-2xl whitespace-pre-line text-base leading-7 text-slate-300">{{ $proposal->intro_message ?: 'A professional proposal prepared for your review.' }}</p>
                         </div>
 
                         <div class="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur">
                             <p class="text-xs uppercase tracking-wide text-slate-300">Prepared for</p>
-                            <h2 class="mt-2 text-2xl font-bold">{{ $proposal->client?->name ?? 'Unknown Client' }}</h2>
-                            <p class="mt-2 text-sm text-slate-300">
+                            <h2 dir="auto" class="mt-2 text-2xl font-bold">{{ $proposal->client?->name ?? 'Unknown Client' }}</h2>
+                            <p dir="auto" class="mt-2 text-sm text-slate-300">
                                 {{ $proposal->client?->company ?: 'Independent Client' }}
                             </p>
 
@@ -67,14 +81,12 @@
                                             <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
                                                 {{ $section->type ?: 'section' }}
                                             </p>
-                                            <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                                            <h2 dir="auto" class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
                                                 {{ $section->title }}
                                             </h2>
                                         </div>
 
-                                        <div class="prose prose-slate max-w-none whitespace-pre-line leading-8">
-                                            {{ $section->content ?: 'No content available.' }}
-                                        </div>
+                                        <div dir="auto" class="prose prose-slate max-w-none whitespace-pre-line leading-8">{{ $section->content ?: 'No content available.' }}</div>
                                     </section>
                                 @endforeach
                             </div>
@@ -141,9 +153,9 @@
                                             <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                                                 <div class="flex items-start justify-between gap-4">
                                                     <div>
-                                                        <h3 class="font-semibold text-slate-900">{{ $item->name }}
+                                                        <h3 dir="auto" class="font-semibold text-slate-900">{{ $item->name }}
                                                         </h3>
-                                                        <p class="mt-1 text-sm leading-6 text-slate-500">
+                                                        <p dir="auto" class="mt-1 text-sm leading-6 text-slate-500">
                                                             {{ $item->description ?: '—' }}
                                                         </p>
                                                     </div>
@@ -169,23 +181,11 @@
                                     </div>
                                 @endif
                             </div>
-
-                            @if ($proposal->notes)
-                                <div>
-                                    <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
-                                        Additional Notes
-                                    </p>
-
-                                    <div class="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                                        <p class="whitespace-pre-line text-sm leading-7 text-slate-600">
-                                            {{ $proposal->notes }}
-                                        </p>
-                                    </div>
-                                </div>
-                            @endif
                         </div>
                     </aside>
                 </div>
+
+                @include('proposals._brand-footer')
             </div>
         </div>
     </div>

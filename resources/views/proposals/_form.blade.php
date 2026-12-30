@@ -87,7 +87,8 @@
     </div>
 
     <div>
-        <label for="notes" class="mb-2 block text-sm font-semibold text-slate-700">Internal Notes</label>
+        <label for="notes" class="mb-2 block text-sm font-semibold text-slate-700">Internal Notes
+            <span class="font-normal text-slate-500">(only you can see these)</span></label>
         <textarea name="notes" id="notes" rows="5"
             class="w-full rounded-2xl border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
             placeholder="Optional internal notes about this proposal...">{{ old('notes', $proposal->notes ?? '') }}</textarea>

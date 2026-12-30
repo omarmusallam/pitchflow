@@ -38,7 +38,6 @@ Route::post('/p/{token}/reject', [ProposalController::class, 'rejectPublic'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-
     Route::resource('clients', ClientController::class);
     Route::resource('proposals', ProposalController::class);
 
@@ -70,6 +69,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/proposals/{proposal}/send', [ProposalController::class, 'send'])
         ->name('proposals.send');
+
+    Route::post('/proposals/{proposal}/reopen', [ProposalController::class, 'reopen'])
+        ->name('proposals.reopen');
 
     Route::get('/proposals/{proposal}/send-screen', [ProposalController::class, 'sendScreen'])
         ->name('proposals.send-screen');
@@ -106,14 +108,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/workspace-settings', [WorkspaceSettingsController::class, 'update'])
         ->name('workspace-settings.update');
 
+    Route::middleware('can:manage-platform')->group(function () {
+        Route::get('/platform-settings', [PlatformSettingsController::class, 'edit'])
+            ->name('platform-settings.edit');
 
-
-
-    Route::get('/platform-settings', [PlatformSettingsController::class, 'edit'])
-        ->name('platform-settings.edit');
-
-    Route::patch('/platform-settings', [PlatformSettingsController::class, 'update'])
-        ->name('platform-settings.update');
+        Route::patch('/platform-settings', [PlatformSettingsController::class, 'update'])
+            ->name('platform-settings.update');
+    });
 });
 
 /*
@@ -128,4 +129,4 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

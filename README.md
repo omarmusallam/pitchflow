@@ -17,12 +17,15 @@ Freelancers often write proposals in documents, send them by email, and lose tra
 ### Proposal builder
 - Create proposals with structured **sections** (scope, timeline, terms…) and **line items** (pricing)
 - Preview proposals before sending
-- Export to **PDF** (download or view in the browser)
+- Export to **PDF** (download or view in the browser), with support for **Arabic** and mixed Arabic/English content
 
 ### Secure client review
 - Each proposal has a unique **tokenized public link** (`/p/{token}`)
 - Clients can **accept or reject** the proposal directly from the link
 - Tokens can be **regenerated** to revoke old links
+- Drafts stay private, and expired proposals can no longer be answered
+- An answer only counts for the exact content and prices the client was shown
+- Answered proposals are **locked** until the owner explicitly reopens them
 
 ### Delivery and follow-up
 - **Send screen** and **delivery center** to prepare and track proposal delivery
@@ -33,7 +36,8 @@ Freelancers often write proposals in documents, send them by email, and lose tra
 - **Clients** management (full CRUD)
 - **Dashboard**
 - Global **search**
-- **Workspace settings** and **platform settings**
+- **Workspace settings**: brand name, colors, contact details and footer on client pages and PDFs
+- **Platform settings**, available to platform admins only
 - User profile management, authentication and **email verification** (Laravel Breeze)
 
 ---
@@ -56,7 +60,7 @@ Freelancers often write proposals in documents, send them by email, and lose tra
 | Area | Routes |
 |---|---|
 | Public review | `GET /p/{token}`, `POST /p/{token}/accept`, `POST /p/{token}/reject` |
-| Proposals | `/proposals` (resource), `preview`, `send`, `send-screen`, `delivery-center`, `pdf`, `pdf/view`, `regenerate-token` |
+| Proposals | `/proposals` (resource), `preview`, `send`, `send-screen`, `delivery-center`, `pdf`, `pdf/view`, `regenerate-token`, `reopen` |
 | Follow-up | `follow-up`, `snooze-follow-up`, `follow-up-note` |
 | Content | `/proposals/{proposal}/sections`, `/proposals/{proposal}/items` |
 | Workspace | `/clients`, `/dashboard`, `/search`, `/workspace-settings`, `/platform-settings` |
@@ -75,6 +79,16 @@ php artisan key:generate
 php artisan migrate
 php artisan serve
 ```
+
+New accounts have to verify their email address. With the default `MAIL_MAILER=log`, the verification link is written to `storage/logs/laravel.log`.
+
+Platform settings are limited to admins. Give an existing account access with:
+
+```bash
+php artisan platform:admin you@example.com
+```
+
+Run the tests with `php artisan test`.
 
 ---
 

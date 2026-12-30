@@ -20,6 +20,8 @@
         </div>
     </x-slot>
 
+    @include('proposals._draft-link-notice')
+
     @if (session('success'))
         <div
             class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
@@ -169,10 +171,12 @@
                         Open Email Draft Screen
                     </a>
 
-                    <a href="{{ $gmailComposeUrl }}" target="_blank"
-                        class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition">
-                        Open in Gmail
-                    </a>
+                    @unless ($proposal->status === 'draft')
+                        <a href="{{ $gmailComposeUrl }}" target="_blank"
+                            class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition">
+                            Open in Gmail
+                        </a>
+                    @endunless
                 </div>
             </div>
 

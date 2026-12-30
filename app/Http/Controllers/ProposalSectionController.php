@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\GuardsProposals;
 use App\Models\Proposal;
 use App\Models\ProposalSection;
 use App\Services\ProposalActivityService;
@@ -11,16 +12,18 @@ use Illuminate\View\View;
 
 class ProposalSectionController extends Controller
 {
+    use GuardsProposals;
+
     public function create(Proposal $proposal): View
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
 
         return view('proposal-sections.create', compact('proposal'));
     }
 
     public function store(Request $request, Proposal $proposal): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
 
         $validated = $request->validate([
             'type' => ['nullable', 'string', 'max:255'],
@@ -39,7 +42,7 @@ class ProposalSectionController extends Controller
             $proposal,
             'section_added',
             'Section added',
-            'A new proposal section was added: ' . $validated['title']
+            'A new proposal section was added: '.$validated['title']
         );
 
         return redirect()
@@ -49,7 +52,7 @@ class ProposalSectionController extends Controller
 
     public function edit(Proposal $proposal, ProposalSection $section): View
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeSection($proposal, $section);
 
         return view('proposal-sections.edit', compact('proposal', 'section'));
@@ -57,7 +60,7 @@ class ProposalSectionController extends Controller
 
     public function update(Request $request, Proposal $proposal, ProposalSection $section): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeSection($proposal, $section);
 
         $validated = $request->validate([
@@ -72,7 +75,7 @@ class ProposalSectionController extends Controller
             $proposal,
             'section_updated',
             'Section updated',
-            'A proposal section was updated: ' . $validated['title']
+            'A proposal section was updated: '.$validated['title']
         );
 
         return redirect()
@@ -82,7 +85,7 @@ class ProposalSectionController extends Controller
 
     public function destroy(Proposal $proposal, ProposalSection $section): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeSection($proposal, $section);
 
         $sectionTitle = $section->title;
@@ -93,20 +96,12 @@ class ProposalSectionController extends Controller
             $proposal,
             'section_deleted',
             'Section deleted',
-            'A proposal section was deleted: ' . $sectionTitle
+            'A proposal section was deleted: '.$sectionTitle
         );
 
         return redirect()
             ->route('proposals.show', $proposal)
             ->with('success', 'Section deleted successfully.');
-    }
-
-    protected function authorizeProposal(Proposal $proposal): void
-    {
-        abort_unless(
-            $proposal->workspace_id === auth()->user()->workspace->id,
-            403
-        );
     }
 
     protected function authorizeSection(Proposal $proposal, ProposalSection $section): void

@@ -5,8 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\ProposalItem;
-use App\Models\ProposalActivity;
 
 class Proposal extends Model
 {
@@ -32,15 +30,49 @@ class Proposal extends Model
     {
         return [
             'valid_until' => 'date',
-            'sent_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
             'total' => 'decimal:2',
             'followed_up_at' => 'datetime',
             'follow_up_remind_at' => 'datetime',
-            'valid_until' => 'datetime',
             'sent_at' => 'datetime',
         ];
+    }
+
+    public function isFinalized(): bool
+    {
+        return in_array($this->status, ['accepted', 'rejected'], true);
+    }
+
+    /**
+     * The last valid day still counts in full.
+     */
+    public function isExpired(): bool
+    {
+        return $this->valid_until !== null && $this->valid_until->copy()->endOfDay()->isPast();
+    }
+
+    public function isAwaitingDecision(): bool
+    {
+        return in_array($this->status, ['sent', 'viewed'], true) && ! $this->isExpired();
+    }
+
+    /**
+     * Identifies exactly what the client was shown, so that an answer
+     * cannot be applied to terms or prices that changed in the meantime.
+     */
+    public function contentFingerprint(): string
+    {
+        return hash('sha256', json_encode([
+            $this->title,
+            $this->intro_message,
+            $this->valid_until?->toDateString(),
+            $this->subtotal,
+            $this->discount,
+            $this->total,
+            $this->sections->map->only(['type', 'title', 'content'])->all(),
+            $this->items->map->only(['name', 'description', 'quantity', 'unit_price', 'total'])->all(),
+        ]));
     }
 
     public function workspace(): BelongsTo

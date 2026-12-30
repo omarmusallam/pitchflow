@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\GuardsProposals;
 use App\Models\Proposal;
 use App\Models\ProposalItem;
 use App\Services\ProposalActivityService;
@@ -11,16 +12,18 @@ use Illuminate\View\View;
 
 class ProposalItemController extends Controller
 {
+    use GuardsProposals;
+
     public function create(Proposal $proposal): View
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
 
         return view('proposal-items.create', compact('proposal'));
     }
 
     public function store(Request $request, Proposal $proposal): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -44,7 +47,7 @@ class ProposalItemController extends Controller
             $proposal,
             'pricing_item_added',
             'Pricing item added',
-            'A new pricing item was added: ' . $validated['name']
+            'A new pricing item was added: '.$validated['name']
         );
 
         return redirect()
@@ -54,7 +57,7 @@ class ProposalItemController extends Controller
 
     public function edit(Proposal $proposal, ProposalItem $item): View
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeItem($proposal, $item);
 
         return view('proposal-items.edit', compact('proposal', 'item'));
@@ -62,7 +65,7 @@ class ProposalItemController extends Controller
 
     public function update(Request $request, Proposal $proposal, ProposalItem $item): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeItem($proposal, $item);
 
         $validated = $request->validate([
@@ -83,7 +86,7 @@ class ProposalItemController extends Controller
             $proposal,
             'pricing_item_updated',
             'Pricing item updated',
-            'A pricing item was updated: ' . $validated['name']
+            'A pricing item was updated: '.$validated['name']
         );
 
         return redirect()
@@ -93,7 +96,7 @@ class ProposalItemController extends Controller
 
     public function destroy(Proposal $proposal, ProposalItem $item): RedirectResponse
     {
-        $this->authorizeProposal($proposal);
+        $this->authorizeEditableProposal($proposal);
         $this->authorizeItem($proposal, $item);
 
         $itemName = $item->name;
@@ -106,20 +109,12 @@ class ProposalItemController extends Controller
             $proposal,
             'pricing_item_deleted',
             'Pricing item deleted',
-            'A pricing item was deleted: ' . $itemName
+            'A pricing item was deleted: '.$itemName
         );
 
         return redirect()
             ->route('proposals.show', $proposal)
             ->with('success', 'Pricing item deleted successfully.');
-    }
-
-    protected function authorizeProposal(Proposal $proposal): void
-    {
-        abort_unless(
-            $proposal->workspace_id === auth()->user()->workspace->id,
-            403
-        );
     }
 
     protected function authorizeItem(Proposal $proposal, ProposalItem $item): void

@@ -49,9 +49,11 @@
                         {{ __('Settings') }}
                     </x-nav-link>
 
-                    <x-nav-link :href="route('platform-settings.edit')" :active="request()->routeIs('platform-settings.*')">
-                        {{ __('Platform') }}
-                    </x-nav-link>
+                    @can('manage-platform')
+                        <x-nav-link :href="route('platform-settings.edit')" :active="request()->routeIs('platform-settings.*')">
+                            {{ __('Platform') }}
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -229,9 +231,11 @@
                     {{ __('Settings') }}
                 </x-responsive-nav-link>
 
-                <x-responsive-nav-link :href="route('platform-settings.edit')" :active="request()->routeIs('platform-settings.*')">
-                    {{ __('Platform') }}
-                </x-responsive-nav-link>
+                @can('manage-platform')
+                    <x-responsive-nav-link :href="route('platform-settings.edit')" :active="request()->routeIs('platform-settings.*')">
+                        {{ __('Platform') }}
+                    </x-responsive-nav-link>
+                @endcan
 
                 <x-responsive-nav-link :href="route('search.index')" :active="request()->routeIs('search.index')">
                     {{ __('Global Search') }}

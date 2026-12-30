@@ -1,3 +1,11 @@
+@php
+    $workspace = $proposal->workspace;
+    $platform = platform_settings();
+    $showBranding = $workspace->show_branding_on_pdf;
+    $colors = $showBranding
+        ? $workspace->brandColors()
+        : ['primary' => \App\Models\Workspace::DEFAULT_PRIMARY_COLOR, 'accent' => \App\Models\Workspace::DEFAULT_ACCENT_COLOR];
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
@@ -35,6 +43,20 @@
             margin-bottom: 18px;
         }
 
+        .brand-stripe {
+            height: 5px;
+            border-radius: 3px;
+            background: {{ $colors['primary'] }};
+            margin-bottom: 8px;
+        }
+
+        .brand-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 14px;
+        }
+
         .hero-table {
             width: 100%;
             border-collapse: collapse;
@@ -66,6 +88,7 @@
             color: #cbd5e1;
             font-size: 11px;
             line-height: 1.7;
+            white-space: pre-line;
         }
 
         .hero-side {
@@ -268,30 +291,6 @@
             padding: 12px 14px;
         }
 
-        .notes-box {
-            margin-top: 18px;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            background: #f8fafc;
-            padding: 14px 16px;
-            page-break-inside: avoid;
-        }
-
-        .notes-title {
-            font-size: 9px;
-            text-transform: uppercase;
-            letter-spacing: 1.4px;
-            color: #94a3b8;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .notes-content {
-            white-space: pre-line;
-            color: #334155;
-            line-height: 1.7;
-        }
-
         .footer {
             margin-top: 18px;
             padding-top: 10px;
@@ -299,6 +298,13 @@
             text-align: center;
             font-size: 9px;
             color: #94a3b8;
+        }
+
+        .footer-text {
+            margin-bottom: 8px;
+            font-size: 10px;
+            color: #475569;
+            white-space: pre-line;
         }
 
         .empty-text {
@@ -309,25 +315,29 @@
 
 <body>
     <div class="page">
+        <div class="brand-stripe"></div>
+
         <div class="hero">
             <table class="hero-table">
                 <tr>
                     <td>
-                        <div class="eyebrow">PitchFlow Proposal</div>
-                        <h1 class="hero-title">{{ $proposal->title }}</h1>
-                        <p class="hero-intro">
-                            {{ $proposal->intro_message ?: 'A professional proposal prepared for client review.' }}
-                        </p>
+                        @if ($showBranding)
+                            <div class="brand-name">{{ $pdfText->render($workspace->displayName(), 425, 15, true) }}</div>
+                        @endif
+
+                        <div class="eyebrow">Proposal</div>
+                        <h1 class="hero-title">{{ $pdfText->render($proposal->title, 425, 28, true) }}</h1>
+                        <div class="hero-intro">{{ $pdfText->render($proposal->intro_message ?: 'A professional proposal prepared for client review.', 425, 11) }}</div>
                     </td>
 
                     <td class="hero-side">
                         <div class="hero-card">
                             <div class="hero-card-label">Prepared For</div>
                             <div class="hero-card-name">
-                                {{ $proposal->client?->name ?? 'Unknown Client' }}
+                                {{ $pdfText->render($proposal->client?->name ?? 'Unknown Client', 170, 18, true) }}
                             </div>
                             <div class="hero-card-text">
-                                {{ $proposal->client?->company ?: 'Independent Client' }}
+                                {{ $pdfText->render($proposal->client?->company ?: 'Independent Client', 170, 10) }}
                             </div>
 
                             @if ($proposal->client?->email)
@@ -354,11 +364,9 @@
                         @foreach ($proposal->sections as $section)
                             @if ($loop->index < 4)
                                 <div class="section">
-                                    <div class="section-type">{{ $section->type ?: 'section' }}</div>
-                                    <h2 class="section-title">{{ $section->title }}</h2>
-                                    <div class="section-content">
-                                        {{ $section->content ?: 'No content available.' }}
-                                    </div>
+                                    <div class="section-type">{{ $pdfText->render($section->type ?: 'section', 460, 9, true) }}</div>
+                                    <h2 class="section-title">{{ $pdfText->render($section->title, 460, 20, true) }}</h2>
+                                    <div class="section-content">{{ $pdfText->render($section->content ?: 'No content available.', 460, 11) }}</div>
                                 </div>
                             @endif
                         @endforeach
@@ -423,15 +431,6 @@
                             @endif
                         </table>
                     </div>
-
-                    @if ($proposal->notes)
-                        <div class="side-block">
-                            <div class="side-block-title">Internal Notes</div>
-                            <div class="section-content" style="font-size: 10px;">
-                                {{ $proposal->notes }}
-                            </div>
-                        </div>
-                    @endif
                 </td>
             </tr>
         </table>
@@ -444,11 +443,9 @@
             @foreach ($proposal->sections as $section)
                 @if ($loop->index >= 4)
                     <div class="section">
-                        <div class="section-type">{{ $section->type ?: 'section' }}</div>
-                        <h2 class="section-title">{{ $section->title }}</h2>
-                        <div class="section-content">
-                            {{ $section->content ?: 'No content available.' }}
-                        </div>
+                        <div class="section-type">{{ $pdfText->render($section->type ?: 'section', 460, 9, true) }}</div>
+                        <h2 class="section-title">{{ $pdfText->render($section->title, 715, 20, true) }}</h2>
+                        <div class="section-content">{{ $pdfText->render($section->content ?: 'No content available.', 715, 11) }}</div>
                     </div>
                 @endif
             @endforeach
@@ -475,9 +472,9 @@
                     @foreach ($proposal->items as $item)
                         <tr>
                             <td>
-                                <div class="item-name">{{ $item->name }}</div>
+                                <div class="item-name">{{ $pdfText->render($item->name, 270, 11, true) }}</div>
                                 @if ($item->description)
-                                    <div class="item-description">{{ $item->description }}</div>
+                                    <div class="item-description">{{ $pdfText->render($item->description, 270, 10) }}</div>
                                 @endif
                             </td>
                             <td>{{ $item->quantity }}</td>
@@ -510,15 +507,20 @@
             </div>
         </div>
 
-        @if ($proposal->notes)
-            <div class="notes-box">
-                <div class="notes-title">Additional Notes</div>
-                <div class="notes-content">{{ $proposal->notes }}</div>
-            </div>
-        @endif
-
         <div class="footer">
-            Generated from PitchFlow on {{ now()->format('M d, Y \a\t h:i A') }}
+            @if ($workspace->proposal_footer)
+                <div class="footer-text">{{ $pdfText->render($workspace->proposal_footer, 715, 10, align: 'center') }}</div>
+            @endif
+
+            @if ($showBranding)
+                @foreach ($workspace->contactLines() as $line)
+                    <div>{{ $pdfText->render($line, 715, 9, align: 'center') }}</div>
+                @endforeach
+            @endif
+
+            <div style="margin-top: 6px;">
+                Generated {{ $platform->show_platform_branding ? 'with '.$platform->app_name.' ' : '' }}on {{ now()->format('M d, Y') }}
+            </div>
         </div>
     </div>
 </body>
