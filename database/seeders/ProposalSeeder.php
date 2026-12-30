@@ -16,11 +16,13 @@ class ProposalSeeder extends Seeder
 
         if (! $workspace) {
             $this->command->warn('No workspace found. Proposal seeding aborted.');
+
             return;
         }
 
         if ($workspace->clients->isEmpty()) {
             $this->command->warn('No clients found for this workspace. Proposal seeding aborted.');
+
             return;
         }
 

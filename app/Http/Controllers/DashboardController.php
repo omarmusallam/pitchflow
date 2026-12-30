@@ -51,7 +51,7 @@ class DashboardController extends Controller
         $recentProposals = $proposals->take(6);
 
         $recentActivities = $proposals
-            ->flatMap(fn($proposal) => $proposal->activities)
+            ->flatMap(fn ($proposal) => $proposal->activities)
             ->sortByDesc('created_at')
             ->take(8)
             ->values();
@@ -68,7 +68,7 @@ class DashboardController extends Controller
 
         // Monthly analytics
         $months = collect(range(5, 1, -1))
-            ->map(fn($offset) => Carbon::now()->startOfMonth()->subMonths($offset))
+            ->map(fn ($offset) => Carbon::now()->startOfMonth()->subMonths($offset))
             ->push(Carbon::now()->startOfMonth())
             ->values();
 
@@ -102,14 +102,14 @@ class DashboardController extends Controller
         $previousMonth = Carbon::now()->startOfMonth()->subMonth();
 
         $currentMonthProposals = $proposals->filter(
-            fn($proposal) => $proposal->created_at->between(
+            fn ($proposal) => $proposal->created_at->between(
                 $currentMonth->copy()->startOfMonth(),
                 $currentMonth->copy()->endOfMonth()
             )
         );
 
         $previousMonthProposals = $proposals->filter(
-            fn($proposal) => $proposal->created_at->between(
+            fn ($proposal) => $proposal->created_at->between(
                 $previousMonth->copy()->startOfMonth(),
                 $previousMonth->copy()->endOfMonth()
             )

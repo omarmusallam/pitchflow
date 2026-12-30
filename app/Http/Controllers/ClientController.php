@@ -21,11 +21,11 @@ class ClientController extends Controller
         $query = $workspace->clients()
             ->when($search, function ($query, $search) {
                 $query->where(function ($subQuery) use ($search) {
-                    $subQuery->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('email', 'like', '%' . $search . '%')
-                        ->orWhere('company', 'like', '%' . $search . '%')
-                        ->orWhere('phone', 'like', '%' . $search . '%')
-                        ->orWhere('notes', 'like', '%' . $search . '%');
+                    $subQuery->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%')
+                        ->orWhere('company', 'like', '%'.$search.'%')
+                        ->orWhere('phone', 'like', '%'.$search.'%')
+                        ->orWhere('notes', 'like', '%'.$search.'%');
                 });
             })
             ->when($quick, function ($query, $quick) {
@@ -53,9 +53,9 @@ class ClientController extends Controller
         $allClients = $workspace->clients()->get();
 
         $totalClients = $allClients->count();
-        $clientsWithEmail = $allClients->filter(fn($client) => filled($client->email))->count();
-        $clientsWithCompany = $allClients->filter(fn($client) => filled($client->company))->count();
-        $clientsWithPhone = $allClients->filter(fn($client) => filled($client->phone))->count();
+        $clientsWithEmail = $allClients->filter(fn ($client) => filled($client->email))->count();
+        $clientsWithCompany = $allClients->filter(fn ($client) => filled($client->company))->count();
+        $clientsWithPhone = $allClients->filter(fn ($client) => filled($client->phone))->count();
 
         return view('clients.index', compact(
             'clients',

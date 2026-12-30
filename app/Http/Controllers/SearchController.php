@@ -22,12 +22,12 @@ class SearchController extends Controller
             $proposalResults = $workspace->proposals()
                 ->with('client')
                 ->where(function ($builder) use ($query) {
-                    $builder->where('title', 'like', '%' . $query . '%')
-                        ->orWhere('notes', 'like', '%' . $query . '%')
+                    $builder->where('title', 'like', '%'.$query.'%')
+                        ->orWhere('notes', 'like', '%'.$query.'%')
                         ->orWhereHas('client', function ($clientQuery) use ($query) {
-                            $clientQuery->where('name', 'like', '%' . $query . '%')
-                                ->orWhere('company', 'like', '%' . $query . '%')
-                                ->orWhere('email', 'like', '%' . $query . '%');
+                            $clientQuery->where('name', 'like', '%'.$query.'%')
+                                ->orWhere('company', 'like', '%'.$query.'%')
+                                ->orWhere('email', 'like', '%'.$query.'%');
                         });
                 })
                 ->latest()
@@ -36,11 +36,11 @@ class SearchController extends Controller
 
             $clientResults = $workspace->clients()
                 ->where(function ($builder) use ($query) {
-                    $builder->where('name', 'like', '%' . $query . '%')
-                        ->orWhere('email', 'like', '%' . $query . '%')
-                        ->orWhere('company', 'like', '%' . $query . '%')
-                        ->orWhere('phone', 'like', '%' . $query . '%')
-                        ->orWhere('notes', 'like', '%' . $query . '%');
+                    $builder->where('name', 'like', '%'.$query.'%')
+                        ->orWhere('email', 'like', '%'.$query.'%')
+                        ->orWhere('company', 'like', '%'.$query.'%')
+                        ->orWhere('phone', 'like', '%'.$query.'%')
+                        ->orWhere('notes', 'like', '%'.$query.'%');
                 })
                 ->latest()
                 ->limit(8)

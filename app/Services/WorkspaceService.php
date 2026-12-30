@@ -10,14 +10,14 @@ class WorkspaceService
 {
     public function createDefaultForUser(User $user): Workspace
     {
-        $workspaceName = $user->name . "'s Workspace";
+        $workspaceName = $user->name."'s Workspace";
 
-        $baseSlug = Str::slug($user->name . '-workspace');
+        $baseSlug = Str::slug($user->name.'-workspace');
         $slug = $baseSlug;
         $counter = 1;
 
         while (Workspace::where('slug', $slug)->exists()) {
-            $slug = $baseSlug . '-' . $counter;
+            $slug = $baseSlug.'-'.$counter;
             $counter++;
         }
 

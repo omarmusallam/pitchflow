@@ -14,6 +14,7 @@ class ClientSeeder extends Seeder
 
         if (! $workspace) {
             $this->command->warn('No workspace found. Seed aborted.');
+
             return;
         }
 
