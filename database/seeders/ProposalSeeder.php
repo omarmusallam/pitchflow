@@ -166,6 +166,7 @@ class ProposalSeeder extends Seeder
                     'total' => $proposalData['total'],
                     'notes' => $proposalData['notes'],
                     'public_token' => (string) Str::uuid(),
+                    'decided_at' => in_array($proposalData['status'], ['accepted', 'rejected'], true) ? now() : null,
                     'sent_at' => $proposalData['status'] === 'draft' ? null : now(),
                 ]
             );

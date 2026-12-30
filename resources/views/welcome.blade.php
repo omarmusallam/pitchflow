@@ -183,11 +183,6 @@
                             </div>
                         </div>
 
-                        <div
-                            class="absolute -bottom-6 -left-6 hidden w-44 rounded-[24px] border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/60 lg:block">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Delivery</p>
-                            <p class="mt-2 text-sm font-semibold text-slate-900">PDF, public link and email</p>
-                        </div>
                     </div>
                 </div>
             </section>
