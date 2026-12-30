@@ -26,13 +26,10 @@ class PlatformSetting extends Model
 
     public static function current(): self
     {
-        return static::firstOrCreate(
-            ['id' => 1],
-            [
-                'app_name' => 'PitchFlow',
-                'app_tagline' => 'Proposal Management Platform',
-                'show_platform_branding' => true,
-            ]
-        );
+        return static::query()->oldest('id')->first() ?? static::create([
+            'app_name' => 'PitchFlow',
+            'app_tagline' => 'Proposal Management Platform',
+            'show_platform_branding' => true,
+        ]);
     }
 }

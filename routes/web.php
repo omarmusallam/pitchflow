@@ -22,12 +22,15 @@ Route::get('/', function () {
 });
 
 Route::get('/p/{token}', [ProposalController::class, 'publicShow'])
+    ->middleware('throttle:public-proposal')
     ->name('proposals.public');
 
 Route::post('/p/{token}/accept', [ProposalController::class, 'acceptPublic'])
+    ->middleware('throttle:public-answer')
     ->name('proposals.public.accept');
 
 Route::post('/p/{token}/reject', [ProposalController::class, 'rejectPublic'])
+    ->middleware('throttle:public-answer')
     ->name('proposals.public.reject');
 /*
 |--------------------------------------------------------------------------
@@ -39,7 +42,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('clients', ClientController::class);
+    Route::post('/clients/{client}/restore', [ClientController::class, 'restore'])
+        ->withTrashed()
+        ->name('clients.restore');
+
     Route::resource('proposals', ProposalController::class);
+    Route::post('/proposals/{proposal}/restore', [ProposalController::class, 'restore'])
+        ->withTrashed()
+        ->name('proposals.restore');
 
     Route::prefix('proposals/{proposal}/sections')
         ->name('proposals.sections.')
@@ -69,6 +79,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/proposals/{proposal}/send', [ProposalController::class, 'send'])
         ->name('proposals.send');
+
+    Route::post('/proposals/{proposal}/send-email', [ProposalController::class, 'sendEmail'])
+        ->middleware('throttle:proposal-email')
+        ->name('proposals.send-email');
+
+    Route::post('/proposals/{proposal}/decision', [ProposalController::class, 'recordDecision'])
+        ->name('proposals.decision');
 
     Route::post('/proposals/{proposal}/reopen', [ProposalController::class, 'reopen'])
         ->name('proposals.reopen');

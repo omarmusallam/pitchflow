@@ -22,12 +22,7 @@
 
     @include('proposals._draft-link-notice')
 
-    @if (session('success'))
-        <div
-            class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            {{ session('success') }}
-        </div>
-    @endif
+    <x-flash />
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2 space-y-6">

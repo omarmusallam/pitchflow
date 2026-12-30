@@ -32,6 +32,7 @@ class ClientController extends Controller
                 return match ($quick) {
                     'with_email' => $query->whereNotNull('email')->where('email', '!=', ''),
                     'with_company' => $query->whereNotNull('company')->where('company', '!=', ''),
+                    'archived' => $query->onlyTrashed(),
                     'with_phone' => $query->whereNotNull('phone')->where('phone', '!=', ''),
                     default => $query,
                 };
@@ -154,7 +155,18 @@ class ClientController extends Controller
 
         return redirect()
             ->route('clients.index')
-            ->with('success', 'Client deleted successfully.');
+            ->with('success', 'Client archived. Its proposals are still available.');
+    }
+
+    public function restore(Client $client): RedirectResponse
+    {
+        $this->authorizeClient($client);
+
+        $client->restore();
+
+        return redirect()
+            ->route('clients.show', $client)
+            ->with('success', 'Client restored.');
     }
 
     protected function authorizeClient(Client $client): void

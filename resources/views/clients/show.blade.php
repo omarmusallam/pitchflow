@@ -25,6 +25,8 @@
         </div>
     </x-slot>
 
+    <x-flash />
+
     <div class="space-y-6">
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">

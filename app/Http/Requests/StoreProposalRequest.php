@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Proposal;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,15 +22,14 @@ class StoreProposalRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('clients', 'id')->where(function ($query) use ($workspace) {
-                    $query->where('workspace_id', $workspace->id);
+                    $query->where('workspace_id', $workspace->id)->whereNull('deleted_at');
                 }),
             ],
             'title' => ['required', 'string', 'max:255'],
-            'status' => ['required', 'in:draft,sent,viewed,accepted,rejected'],
-            'intro_message' => ['nullable', 'string'],
-            'valid_until' => ['nullable', 'date'],
-            'discount' => ['nullable', 'numeric', 'min:0'],
-            'notes' => ['nullable', 'string'],
+            'intro_message' => ['nullable', 'string', 'max:10000'],
+            'valid_until' => ['nullable', 'date', 'after_or_equal:today', 'before:2100-01-01'],
+            'discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.Proposal::MAX_AMOUNT],
+            'notes' => ['nullable', 'string', 'max:10000'],
         ];
     }
 }

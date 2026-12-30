@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div class="flex flex-col gap-5">
             <div>
                 <p class="text-sm font-medium text-slate-500">Proposal details</p>
                 <h2 dir="auto" class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
@@ -38,22 +38,37 @@
                     </button>
                 </form>
 
-                @if (! $proposal->isFinalized())
-                    <form action="{{ route('proposals.send', $proposal) }}" method="POST"
-                        onsubmit="return confirm('Mark this proposal as sent?')">
+
+                @unless ($proposal->isFinalized())
+                    <a href="{{ route('proposals.send-screen', $proposal) }}"
+                        class="inline-flex items-center rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-100 transition">
+                        {{ $proposal->status === 'draft' ? 'Send Proposal' : 'Send Again' }}
+                    </a>
+                @endunless
+
+                @if (in_array($proposal->status, ['sent', 'viewed'], true))
+                    <form action="{{ route('proposals.decision', $proposal) }}" method="POST"
+                        onsubmit="return confirm('Did your client accept this proposal outside of the public page?')">
                         @csrf
+                        <input type="hidden" name="decision" value="accepted">
 
                         <button type="submit"
-                            class="inline-flex items-center rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-100 transition">
-                            {{ $proposal->status === 'sent' || $proposal->status === 'viewed' ? 'Resend Proposal' : 'Send Proposal' }}
+                            class="inline-flex items-center rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-100 transition">
+                            Mark Accepted
+                        </button>
+                    </form>
+
+                    <form action="{{ route('proposals.decision', $proposal) }}" method="POST"
+                        onsubmit="return confirm('Did your client reject this proposal outside of the public page?')">
+                        @csrf
+                        <input type="hidden" name="decision" value="rejected">
+
+                        <button type="submit"
+                            class="inline-flex items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 transition">
+                            Mark Rejected
                         </button>
                     </form>
                 @endif
-
-                <a href="{{ route('proposals.send-screen', $proposal) }}"
-                    class="inline-flex items-center rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-100 transition">
-                    Email Draft
-                </a>
 
                 @if ($proposal->isFinalized())
                     <form action="{{ route('proposals.reopen', $proposal) }}" method="POST"
@@ -95,18 +110,7 @@
         </div>
     </x-slot>
 
-    @if (session('success'))
-        <div
-            class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if (session('error'))
-        <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-            {{ session('error') }}
-        </div>
-    @endif
+    <x-flash />
 
     @if ($proposal->isFinalized())
         <div class="mb-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
@@ -137,7 +141,7 @@
     @endphp
 
     <div class="grid gap-6 lg:grid-cols-3">
-        <div class="lg:col-span-2 space-y-6">
+        <div class="min-w-0 space-y-6 lg:col-span-2">
             <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
                     <div>
@@ -343,7 +347,7 @@
                 </div>
 
                 @if ($proposal->items->count())
-                    <div class="mt-8 overflow-hidden rounded-2xl border border-slate-200">
+                    <div class="mt-8 overflow-x-auto rounded-2xl border border-slate-200">
                         <table class="min-w-full divide-y divide-slate-200">
                             <thead class="bg-slate-50">
                                 <tr>

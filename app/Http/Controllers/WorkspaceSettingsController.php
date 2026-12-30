@@ -37,8 +37,8 @@ class WorkspaceSettingsController extends Controller
             'company_city' => ['nullable', 'string', 'max:255'],
             'company_country' => ['nullable', 'string', 'max:255'],
 
-            'email_signature' => ['nullable', 'string'],
-            'proposal_footer' => ['nullable', 'string'],
+            'email_signature' => ['nullable', 'string', 'max:2000'],
+            'proposal_footer' => ['nullable', 'string', 'max:2000'],
 
             'default_validity_days' => ['required', 'integer', 'min:1', 'max:90'],
             'show_branding_on_public_pages' => ['nullable', 'boolean'],
